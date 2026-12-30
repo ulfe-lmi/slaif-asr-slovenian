@@ -1,6 +1,43 @@
 # Mistral Slovenian text diversity pilot
 
-**Keep the second pool as a draft for native review.** It contains 220
+## Expanded review pool
+
+The [independent expansion](0051-expanded-draft.json) at `e233db0` produced
+**1,504 unapproved drafts** from 1,600 requested lines. Of 160 requests across
+20 domains and eight registers, 151 returned ten lines each. Nine were
+incomplete and six lines failed formatting. No retries or backfill. The
+shortfall to eight drafts in every cell was 72. This is a new candidate
+partition, separate from both pilots. Do not concatenate the outputs.
+
+The validator returned DRAFT. All four fingerprint views had 1,504 unique
+values. There were no protected matches, metadata leaks or fuzzy review
+pairs. No human review has occurred. The most frequent two-word opening
+appeared 42 times (2.79%). The 17,416 normalized tokens included 5,627
+different forms and 13,213 distinct adjacent word pairs. The median sentence
+had 12 words, with a range of 4–25. The requested styles and phenomena have
+not been linguistically verified.
+
+| Requested speaking situation | Retained |
+| --- | ---: |
+| Conversational question or request | 200 |
+| Spontaneous explanation | 190 |
+| Prepared speech | 178 |
+| Command or warning | 200 |
+| Past event | 156 |
+| Radio interview | 190 |
+| Meeting disagreement | 200 |
+| Quantity, date or time | 190 |
+
+Use the protocol below with `python scripts/generate_slovenian_draft.py --expanded`,
+`id=sl-mistral-expanded-v1` for validation, and
+`python scripts/review_slovenian_draft.py --expanded` to prepare a blank sheet.
+The larger pool used seeds 5300–5459 and a 10,240-token response limit.
+Review every sentence before any new admission decision. No rights or
+acoustic authorization follows from these counts.
+
+## Initial pilots
+
+**Keep the second pilot as a draft for native review.** It contains 220
 sentences in 22 of 24 requested cells. Short school requests and prepared
 municipal remarks are missing. The first pool is rejected. Neither is
 eligible for synthesis. The [aggregate evidence](0051-slovenian-text-drafts.json)
