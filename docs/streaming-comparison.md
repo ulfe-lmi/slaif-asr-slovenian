@@ -43,7 +43,20 @@ is unknown, so it is an external comparator only. The optional fourth arm
 requires the exact Experiment 0031 round 5 local artifact from PR #54.
 The runner checks each file digest before model restoration.
 
-## Private inputs
+## Private inputs and recovery
+
+The canonical ARTUR-J files were recovered after starting the first two
+320 ms comparisons. The original manifest SHA256 was
+`66691acd85107cc095ce648acca1f14b5cf0fd25ce1c355399283d3e7ab9a763`.
+All 256 WAV identities and all references matched. Use these original inputs
+for canonical replay. Copy the original manifest, references and audio to
+private local scratch space. Preserve the manifest bytes separately and
+rewrite only the absolute WAV path in each row to point to its local copy.
+The runner checks every WAV and reference against the committed certificates.
+The same file can have different path-dependent manifest hashes on different
+machines. The ordered content digest must remain identical.
+
+## Early reconstruction diagnostic
 
 Use the repository gate builder from the checkout root. Keep existing original
 gates intact and use a fresh output location for reconstruction. Cache the
@@ -71,11 +84,10 @@ the original recording, transcript hash, time bounds, duration, ID and reference
 hash, but **zero** reconstructed audio hashes matched the canonical certificate.
 This disqualifies both builds as original-gate evidence.
 
-## Replay
+## Early 320 ms commands
 
-The default gate list checks both original certificates. For this run use
-the explicitly named diagnostic instead of canonical ARTUR-J. Keep the two
-base 320 ms processes separate to reproduce the recorded timing boundaries.
+Only the first base and MediaAtlas invocations used the diagnostic.
+Keep the two base 320 ms processes separate to reproduce the timing boundaries.
 Use the same checkout for both environments or set `PYTHONPATH=$PWD` and
 `--runs` to an existing private runs directory when sharing the inputs.
 Each output directory is write-once. Never reuse failed or partial output.
@@ -86,14 +98,55 @@ a=artur-j-sox-repeatable-diagnostic
 runner=scripts/compare_streaming_asr.py
 .venv/bin/python "$runner" base 320 --gate "$f"
 .venv/bin/python "$runner" base 320 --gate "$a"
+.venv/bin/python "$runner" mediaatlas 320 --gate "$f" --gate "$a"
+```
+
+## Canonical replay
+
+Use the unmodified FLEURS-v2 files and the recovered ARTUR-J files under
+`$original/evaluation-gates`. The two FLEURS results above retain their
+original process boundaries. For a fresh run without the diagnostic, pass
+both original gates for all models instead and report the changed timings.
+
+```bash
+a=artur-j-public-gate-v1
+f=fleurs-sl-si-test-full-v2
+runner=scripts/compare_streaming_asr.py
 for ms in 320 160 560 1120
 do
-  if [ "$ms" != 320 ]
-  then
-    .venv/bin/python "$runner" base "$ms" --gate "$f" --gate "$a"
+  for model in base mediaatlas unified
+  do
+    py=.venv/bin/python
+    if [ "$model" = unified ]
+    then py=.venv-unified/bin/python
+    fi
+    set -- --gate "$f" --gate "$a"
+    if [ "$ms" = 320 ] && [ "$model" != unified ]
+    then set -- --gate "$a"
+    fi
+    "$py" "$runner" "$model" "$ms" --runs "$original" "$@"
+  done
+done
+```
+
+## Paired synthetic holdout
+
+Use existing, accepted files only. Copy the two byte-exact manifests and
+corresponding 16 kHz holdout directories under `$original/data-quality` with
+the corpus-relative layout preserved. See the [Piper certificate](data-certificates/sl-corpus-v2-independent-synthetic-holdout-v1-audio.json)
+and [Supertonic certificate](data-certificates/sl-corpus-v2-supertonic3-multivoice-audio-v1.json).
+The diagnostic pairs the same 96 texts across Piper, F5 and M5. It checks
+text hashes, utterance families, holdout roles and WAV identities. These are
+engine and preset comparisons. No new synthesis or adaptation is involved.
+
+```bash
+for model in base mediaatlas unified
+do
+  py=.venv/bin/python
+  if [ "$model" = unified ]
+  then py=.venv-unified/bin/python
   fi
-  .venv/bin/python "$runner" mediaatlas "$ms" --gate "$f" --gate "$a"
-  .venv-unified/bin/python "$runner" unified "$ms" --gate "$f" --gate "$a"
+  "$py" scripts/compare_streaming_asr.py "$model" 320 --runs "$original" --synthetic-holdout
 done
 ```
 
