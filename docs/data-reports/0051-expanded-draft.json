@@ -1,0 +1,315 @@
+{
+  "corpus_id": "sl-mistral-expanded-v1",
+  "repository_revision": "e233db07ecedb0919ed3fdd3a9183818a3609b5e",
+  "normalizer": "sl-asr-normalization-v1",
+  "validator_algorithm_version": "training-text-validator-v1",
+  "final_text_status": "DRAFT",
+  "decision_reasons": [
+    "missing_linguistic_review_file"
+  ],
+  "checks": {
+    "carrier_detection": "PASSED",
+    "cross_partition": "PASSED",
+    "fingerprints": "PASSED",
+    "fuzzy_similarity": "PASSED",
+    "linguistic_review": "REVIEW_REQUIRED",
+    "metadata_leakage": "PASSED",
+    "protected_indexes": "PASSED",
+    "record_schema": "PASSED",
+    "retired_hash_checks": "PASSED",
+    "template_family_discovery": "PASSED"
+  },
+  "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+  "fingerprint_unique_counts": {
+    "synthetic_candidate": {
+      "carrier_stripped": 1504,
+      "entity_masked": 1504,
+      "number_masked": 1504,
+      "surface": 1504
+    }
+  },
+  "protected_overlap_counts": {
+    "number_masked_overlaps": 0,
+    "surface_overlaps": 0
+  },
+  "linguistic_review": {
+    "outcome_counts": {
+      "MISSING": 1504
+    },
+    "provided": 0,
+    "required": 1504,
+    "unknown_candidate_reviews": 0
+  },
+  "fuzzy_review_pair_counts": {
+    "pairs_requiring_review": 0
+  },
+  "metadata_leakage_count": 0,
+  "cross_partition_overlap_counts": {},
+  "within_partition_overlap_counts": {
+    "carrier_stripped": 0,
+    "entity_masked": 0,
+    "number_masked": 0,
+    "surface": 0
+  },
+  "validation_sha256": "e4c764630d6289209c6a154c9228cff1aed7434f9436edcb98ca8a4283ed81c4",
+  "generation": {
+    "accepted": 0,
+    "draft_shortfall": 72,
+    "generated": 1510,
+    "manifest_sha256": "9f0651c2f9809d80c29cc31ca32affc0d3d4817450ffeba3a192dd76a8a7e782",
+    "missing_cells": 9,
+    "rejected": {
+      "format": 6
+    },
+    "requested": 1600,
+    "retained": 1504,
+    "retries": 0
+  },
+  "retained_by_domain_and_register": {
+    "potovanje z javnim prevozom": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "popravila doma": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "delo na vrtu": [
+      10,
+      10,
+      0,
+      10,
+      0,
+      0,
+      10,
+      10
+    ],
+    "učenje v šoli": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "kulturne prireditve": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "občinske storitve": [
+      10,
+      10,
+      10,
+      10,
+      9,
+      10,
+      10,
+      10
+    ],
+    "priprava jedi": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      0
+    ],
+    "rekreacija v naravi": [
+      10,
+      10,
+      10,
+      10,
+      8,
+      10,
+      10,
+      10
+    ],
+    "razmere v gorah": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "knjižnica in izposoja": [
+      10,
+      0,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "delo v manjši delavnici": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "gospodarjenje z odpadki": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "vreme na podeželju": [
+      10,
+      10,
+      10,
+      10,
+      0,
+      10,
+      10,
+      10
+    ],
+    "življenje ob morju": [
+      10,
+      10,
+      8,
+      10,
+      0,
+      10,
+      10,
+      10
+    ],
+    "opazovanje živali": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "usklajevanje izmenskega dela": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "radijske oddaje": [
+      10,
+      10,
+      0,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "računalniki in povezljivost": [
+      10,
+      10,
+      10,
+      10,
+      9,
+      10,
+      10,
+      10
+    ],
+    "urejanje stanovanja": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "nakup na tržnici": [
+      10,
+      10,
+      10,
+      10,
+      0,
+      10,
+      10,
+      10
+    ]
+  },
+  "protected_reference_files": {
+    "fleurs-sl-si-test-full-v2": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+    "artur-j-public-gate-v1": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b"
+  },
+  "template_family_counts": {
+    "synthetic_candidate": {
+      "declared_family_count": 0,
+      "discovered_family_count": 1504,
+      "largest_discovered_family_fraction_micros": 664,
+      "largest_discovered_family_size": 1
+    }
+  },
+  "diversity": {
+    "rows": 1504,
+    "word_tokens": 17416,
+    "distinct_word_forms": 5627,
+    "single_occurrence_forms": 3627,
+    "distinct_bigrams": 13213,
+    "distinct_two_word_openings": 1156,
+    "max_opening_count": 42,
+    "length_words": {
+      "min": 4,
+      "median": 12,
+      "max": 25
+    },
+    "rows_with_letter": {
+      "č": 947,
+      "š": 660,
+      "ž": 482
+    }
+  },
+  "carrier_counts": [],
+  "training_authorized": false,
+  "human_review_complete": false,
+  "weight_revision": null,
+  "register_order": [
+    "conversational questions or requests",
+    "spontaneous explanations",
+    "prepared public speech",
+    "commands or warnings",
+    "past events",
+    "radio interview responses",
+    "meeting disagreement",
+    "quantities, dates or times"
+  ]
+}
