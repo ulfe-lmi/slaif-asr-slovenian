@@ -50,3 +50,11 @@ No acceptance certificate is issued here. Future TTS requires a new work order,
 rights review and TEXT_ACCEPTED. Scoring requires AUDIO_ACCEPTED and separate
 authorization. Training requires certification and TRAINING_ELIGIBLE. No claims
 of linguistic correctness, acoustic diversity, ASR gain or release suitability.
+
+## Transport amendment after two requests
+
+The first request completed and the second returned an incomplete response.
+Keep the first response unchanged, skip the second cell entirely and continue
+the remaining 22 cells once with an 8192-token response budget (previously
+4096). Keep the prompts, seeds and all quality thresholds unchanged. Record
+incomplete responses as missing cells. Do not retry or fill any shortfalls.

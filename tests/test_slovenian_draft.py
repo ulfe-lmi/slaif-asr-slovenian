@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.generate_slovenian_draft import FEATURES, NoRedirect, complete, generate, plan, screen
+from scripts.generate_slovenian_draft import FEATURES, IncompleteResponse, NoRedirect, complete, generate, plan, screen
 
 
 class DraftTests(unittest.TestCase):
@@ -32,6 +32,19 @@ class DraftTests(unittest.TestCase):
             self.assertNotIn(text, json.dumps(result))
             with self.assertRaises(FileExistsError):
                 generate(folder, "fixture", lambda _: "")
+
+    def test_truncated_cells_are_not_retried(self):
+        requests = []
+
+        def truncated(payload):
+            requests.append(payload)
+            raise IncompleteResponse()
+
+        with tempfile.TemporaryDirectory() as temp:
+            summary = generate(Path(temp) / "pilot", "fixture", truncated)
+            self.assertEqual(summary["missing_cells"], 24)
+            self.assertEqual(summary["retained"], 0)
+            self.assertEqual(len(requests), 24)
 
     def test_transport_boundaries(self):
         self.assertIsNone(NoRedirect().redirect_request())

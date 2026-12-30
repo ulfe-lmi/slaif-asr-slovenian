@@ -49,10 +49,15 @@ def plan(model: str):
                 "vrstic, skupin in serij. Števila zapiši z besedami. Izpiši samo povedi, vsako "
                 "v svoji vrstici s končnim ločilom, brez oštevilčenja, narekovajev ali komentarja."
             )
+            seed = 5100 + i * len(REGISTERS) + j
             request = dict(model=model, messages=[dict(role="user", content=prompt)],
-                           max_tokens=4096, seed=5100 + i * len(REGISTERS) + j,
+                           max_tokens=4096 if seed < 5102 else 8192, seed=seed,
                            temperature=0.75, reasoning_effort="low")
             yield domain, register, feature, low, high, request
+
+
+class IncompleteResponse(RuntimeError):
+    """The provider did not return a complete answer. Never use partial text."""
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -78,7 +83,7 @@ def complete(base: str, key: str, payload: dict) -> str:
         raise RuntimeError(f"Chat completion failed with HTTP {error.code}") from None
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         raise RuntimeError("Chat completion request or response failed") from None
-    raise RuntimeError("Incomplete chat completion")
+    raise IncompleteResponse("Incomplete chat completion")
 
 
 def screen(text: str, low: int, high: int, seen: set[str]) -> str | None:
@@ -104,7 +109,10 @@ def generate(folder: Path, model: str, submit) -> dict:
     for domain, register, feature, low, high, request in plan(model):
         seed = request["seed"]
         group = f"draft-{seed}"
-        lines = [normalize_record_text(s) for s in submit(request).splitlines() if s.strip()]
+        try:
+            lines = [normalize_record_text(s) for s in submit(request).splitlines() if s.strip()]
+        except IncompleteResponse:
+            lines = []
         provenance = dict(model=model, revision=None, seed=seed, prompt_revision=CORPUS,
                           request_sha256=canonical_json_sha256(request), register=register,
                           requested_feature=feature, output_sha256=canonical_json_sha256(lines))
@@ -130,6 +138,7 @@ def generate(folder: Path, model: str, submit) -> dict:
     atomic_write_jsonl(output, candidates)
     summary = dict(corpus_id=CORPUS, requested=len(cells) * LINES, generated=sum(c["generated"] for c in cells),
                    retained=len(candidates), accepted=0, rejected=dict(rejected), retries=0,
+                   missing_cells=sum(c["generated"] == 0 for c in cells),
                    draft_shortfall=sum(max(0, 8 - c["retained"]) for c in cells),
                    cells=cells, manifest_sha256=sha256_file(output))
     atomic_write_json(folder / "generation.json", summary)
