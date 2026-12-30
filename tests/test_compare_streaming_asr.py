@@ -4,9 +4,36 @@ import unittest
 import wave
 from pathlib import Path
 
-from scripts.compare_streaming_asr import aggregate, repeatable_certificate, verify_gate
+from scripts.compare_streaming_asr import aggregate, paired_views, repeatable_certificate, verify_gate
 from slaif_asr.batched_streaming import file_sha256
 from slaif_asr.real_eval import public_manifest_hash, stable_text_hash
+
+
+class PairedHoldoutTest(unittest.TestCase):
+    def setUp(self):
+        self.piper = [
+            dict(candidate_id=str(i), utterance_family_id=str(i), text=t, target_text_sha256=stable_text_hash(t),
+                 partition_role="synthetic_holdout", source_type="synthetic_tts")
+            for i, t in enumerate(("Dober dan!", "Lep večer!"))
+        ]
+        self.voices = [
+            dict(source_key=r["candidate_id"], voice_style_id=style,
+                 **{k: v for k, v in r.items() if k not in ("candidate_id", "text")})
+            for style in ("M5", "F5") for r in reversed(self.piper)
+        ]
+
+    def test_orders_by_reference_identity(self):
+        views = paired_views(self.piper, self.voices)
+        for style in ("M5", "F5"):
+            self.assertEqual([r["text"] for r in views[style]], [r["text"] for r in self.piper])
+
+    def test_rejects_mismatched_family_role_text_or_membership(self):
+        for patch in (dict(utterance_family_id="other"), dict(partition_role="selected_training"),
+                      dict(target_text_sha256="bad"), dict(voice_style_id="M1"), dict(source_key="0")):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                paired_views(self.piper, [{**self.voices[0], **patch}, *self.voices[1:]])
+        with self.assertRaises(ValueError):
+            paired_views(self.piper, self.voices[:-1])
 
 
 class RelocatedGateTest(unittest.TestCase):

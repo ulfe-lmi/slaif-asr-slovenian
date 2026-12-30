@@ -69,6 +69,77 @@ def verify_gate(root: Path, meta: dict) -> list[StreamingRecord]:
     return records
 
 
+PIPER = "sl-corpus-v2-independent-synthetic-holdout-v1"
+SUPERTONIC = "sl-corpus-v2-supertonic3-multivoice-v1"
+
+
+def paired_views(piper: list[dict], supertonic: list[dict]) -> dict[str, list[dict]]:
+    views = {"piper": piper, "F5": [], "M5": []}
+    references = {r["candidate_id"]: r for r in piper}
+    if not references or len(references) != len(piper):
+        raise ValueError("Missing or repeated reference identity")
+    for row in supertonic:
+        style = row["voice_style_id"]
+        if style not in ("F5", "M5"):
+            raise ValueError("Unexpected voice")
+        views[style].append(row)
+    for style, rows in views.items():
+        key = "candidate_id" if style == "piper" else "source_key"
+        by_id = {r[key]: r for r in rows}
+        if len(by_id) != len(rows) or by_id.keys() != references.keys():
+            raise ValueError("Incomplete or repeated paired identity")
+        ordered = []
+        for uid, ref in references.items():
+            row = by_id[uid]
+            if (row["partition_role"] != "synthetic_holdout" or row["source_type"] != "synthetic_tts"
+                    or row["target_text_sha256"] != stable_text_hash(ref["text"])
+                    or row["utterance_family_id"] != ref["utterance_family_id"]):
+                raise ValueError("Synthetic holdout identity mismatch")
+            ordered.append({**row, "text": ref["text"]})
+        views[style] = ordered
+    return views
+
+
+def synthetic_splits(runs: Path) -> tuple[dict, dict]:
+    certificates = REPO_ROOT / "docs/data-certificates"
+    p = read_json(certificates / f"{PIPER}-audio.json")
+    s = read_json(certificates / "sl-corpus-v2-supertonic3-multivoice-audio-v1.json")
+    if p["status"] != "AUDIO_ACCEPTED" or s["status"] != "AUDIO_ACCEPTED":
+        raise ValueError("Missing audio acceptance")
+    data = runs / "data-quality"
+    piper = data / PIPER / "audio-manifest.local.jsonl"
+    supertonic = data / SUPERTONIC / "holdout-audio-manifest.local.jsonl"
+    if (file_sha256(piper) != p["audio_manifest_sha256"]
+            or file_sha256(supertonic) != s["hashes"]["holdout_audio_manifest_sha256"]):
+        raise ValueError("Unexpected synthetic manifest")
+    views = paired_views(read_jsonl(piper), read_jsonl(supertonic))
+    splits, fingerprints = {}, {}
+    seen = set()
+    for style, rows in views.items():
+        if len(rows) != 96:
+            raise ValueError("Expected 96 holdout texts")
+        folder = (piper.parent / "audio/final-16000" if style == "piper" else
+                  supertonic.parent / "final-16000/synthetic_holdout" / style)
+        name = f"synthetic-holdout-{style}"
+        records = []
+        for i, row in enumerate(rows):
+            wav = folder / Path(row["audio_filepath"]).name
+            info = validate_wav(wav, sample_rate=16000)
+            if (info.sha256 != row["audio_sha256"] or info.sha256 in seen
+                    or abs(info.duration_seconds - row["duration_seconds"]) > 0.000001):
+                raise ValueError("Synthetic waveform mismatch")
+            seen.add(info.sha256)
+            records.append(StreamingRecord(f"{style}-{i}", str(wav), row["duration_seconds"], row["text"], i, row))
+        splits[name] = records
+        fingerprints[name] = {
+            "manifest_sha256": file_sha256(piper if style == "piper" else supertonic),
+            "ordered_content_sha256": public_manifest_hash([
+                {k: row[k] for k in ("audio_sha256", "target_text_sha256")} for row in rows
+            ]),
+        }
+    return splits, fingerprints
+
+
 def aggregate(records: list[StreamingRecord], predictions: dict[str, str]) -> dict:
     metrics = metrics_for(records, predictions)
     counts = [raw_word_edit_counts(normalize_sl_asr_text(r.reference),
@@ -110,9 +181,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", choices=config["models"])
     parser.add_argument("latency_ms", choices=config["latencies_ms"])
-    parser.add_argument("--gate", choices=[*config["gates"], diagnostic["label"]], action="append")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--gate", choices=[*config["gates"], diagnostic["label"]], action="append")
+    inputs.add_argument("--synthetic-holdout", action="store_true")
     parser.add_argument("--runs", type=Path, default=REPO_ROOT / "runs")
     args = parser.parse_args()
+    if args.synthetic_holdout and args.latency_ms != "320":
+        parser.error("Synthetic diagnostic is fixed at 320 ms")
     runs = args.runs.resolve()
     model = config["models"][args.candidate]
     checkpoint = REPO_ROOT / "models/checkpoints" / model["filename"]
@@ -133,10 +208,10 @@ def main() -> None:
     if Path(toolkit.__file__).resolve().parent.parent != nemo.resolve():
         raise RuntimeError("Use the pinned editable NeMo installation")
     context = config["latencies_ms"][args.latency_ms]
-    gates = args.gate or config["gates"]
+    gates = [] if args.synthetic_holdout else args.gate or config["gates"]
     if len(set(gates)) != len(gates):
         parser.error("Duplicate gate")
-    splits, fingerprints = {}, {}
+    splits, fingerprints = synthetic_splits(runs) if args.synthetic_holdout else ({}, {})
     for gate in gates:
         source = diagnostic["source"] if gate == diagnostic["label"] else gate
         meta = read_json(REPO_ROOT / "docs/evaluation-gates" / f"{source}.metadata.json")
@@ -154,6 +229,8 @@ def main() -> None:
     ensure_gpu_idle(physical_gpu_index="1", max_memory_mib=1024, max_utilization_percent=5)
     hardware = device_info()
     folder = runs / "comparison-v1" / args.candidate / args.latency_ms
+    if args.synthetic_holdout:
+        folder /= "paired-synthetic"
     if args.gate:
         folder /= "+".join(gates)
     folder.mkdir(parents=True, exist_ok=False)
