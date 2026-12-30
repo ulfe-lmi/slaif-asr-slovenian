@@ -28,6 +28,18 @@ def git(root: Path, *args: str) -> str:
     return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
 
+def repeatable_certificate(original: dict, rebuilt: dict, digest: str) -> dict:
+    """Only audio hashes may differ, and even those are pinned for this diagnostic."""
+    def selection(meta):
+        return [{k: v for k, v in row.items() if k != "audio_sha256"} for row in meta["selected"]]
+
+    if (original["gate_id"] != rebuilt["gate_id"] or selection(original) != selection(rebuilt)
+            or original["reference_manifest_sha256"] != rebuilt["reference_manifest_sha256"]
+            or public_manifest_hash(rebuilt["selected"]) != digest):
+        raise ValueError("Unverified diagnostic reconstruction")
+    return {**original, "selected": rebuilt["selected"], "public_metadata_hash": digest}
+
+
 def verify_gate(root: Path, meta: dict) -> list[StreamingRecord]:
     """Absolute paths can change. Bind every sample to the ordered public certificate."""
     gate = meta["gate_id"]
@@ -94,10 +106,11 @@ def device_info() -> dict:
 
 def main() -> None:
     config = read_json(CONFIG)
+    diagnostic = config["repeatable_artur"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", choices=config["models"])
     parser.add_argument("latency_ms", choices=config["latencies_ms"])
-    parser.add_argument("--gate", choices=config["gates"], action="append")
+    parser.add_argument("--gate", choices=[*config["gates"], diagnostic["label"]], action="append")
     parser.add_argument("--runs", type=Path, default=REPO_ROOT / "runs")
     args = parser.parse_args()
     runs = args.runs.resolve()
@@ -112,6 +125,7 @@ def main() -> None:
     revision = config["unified_revision" if unified else "cache_revision"]
     if git(nemo, "rev-parse", "HEAD") != revision or git(nemo, "status", "--porcelain", "-uno"):
         raise ValueError("Unexpected NeMo revision or tracked changes")
+    commit = git(REPO_ROOT, "rev-parse", "HEAD")
     if git(REPO_ROOT, "status", "--porcelain", "-uno"):
         raise ValueError("Commit tracked changes before replay")
     import nemo as toolkit
@@ -120,10 +134,17 @@ def main() -> None:
         raise RuntimeError("Use the pinned editable NeMo installation")
     context = config["latencies_ms"][args.latency_ms]
     gates = args.gate or config["gates"]
+    if len(set(gates)) != len(gates):
+        parser.error("Duplicate gate")
     splits, fingerprints = {}, {}
     for gate in gates:
-        meta = read_json(REPO_ROOT / "docs/evaluation-gates" / f"{gate}.metadata.json")
+        source = diagnostic["source"] if gate == diagnostic["label"] else gate
+        meta = read_json(REPO_ROOT / "docs/evaluation-gates" / f"{source}.metadata.json")
         root = runs / "evaluation-gates" / gate
+        if gate == diagnostic["label"]:
+            root = runs / "repeatable" / source
+            rebuilt = read_json(runs / "repeatable" / f"{source}.metadata.json")
+            meta = repeatable_certificate(meta, rebuilt, diagnostic["ordered_content_sha256"])
         splits[gate] = verify_gate(root, meta)
         fingerprints[gate] = dict(manifest_sha256=file_sha256(root / "manifest.jsonl"),
                                   ordered_content_sha256=meta["public_metadata_hash"])
@@ -165,7 +186,7 @@ def main() -> None:
     seconds = sum(r.duration for r in records)
     report = {
         "candidate": args.candidate, "checkpoint": model, "hardware": hardware,
-        "repository_commit": git(REPO_ROOT, "rev-parse", "HEAD"), "nemo_revision": revision,
+        "repository_commit": commit, "nemo_revision": revision,
         "config_sha256": file_sha256(CONFIG), "batch_size": 1, "duration_bucketing": False,
         "nominal_ms": int(args.latency_ms), "target_lang": "sl" if unified else "sl-SI",
         "context": {"buffered_seconds": context["buffered_seconds"]} if unified else {"cache": context["cache"]},

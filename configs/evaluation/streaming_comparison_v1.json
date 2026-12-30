@@ -31,6 +31,11 @@
     "fleurs-sl-si-test-full-v2",
     "artur-j-public-gate-v1"
   ],
+  "repeatable_artur": {
+    "label": "artur-j-sox-repeatable-diagnostic",
+    "source": "artur-j-public-gate-v1",
+    "ordered_content_sha256": "fc896edb62b0ea08002c6ec210f6683f261d3e75ea86a40efa2ebb5329bd7c0e"
+  },
   "latencies_ms": {
     "160": {
       "cache": [

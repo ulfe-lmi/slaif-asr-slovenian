@@ -27,3 +27,14 @@ word edit counts, empties, elapsed time, real-time factor and sampled GPU peak.
 Missing inputs are blocked, never replace a missing checkpoint with another round.
 Check the runner with CPU unit tests, repository hygiene, compile, git diff --check
 and a real GPU run. Log exact commands, revisions, availability and limitations.
+
+## Reconstruction amendment before ARTUR-J replay
+
+The original ARTUR-J WAVs are unavailable and the default SoX trim changes
+bytes across invocations. Keep that gate blocked. Separately report a diagnostic
+replay with SOX_OPTS=-R (SoX 14.4.2) using the same builder in runs/repeatable.
+Two builds must match the new pinned ordered content digest. Require all
+non-audio selection fields and the entire reference file to match the original.
+Preserve all original gate restrictions, including validation-only use.
+Never use this replay as canonical gate evidence or compare it to historical
+ARTUR-J numbers as if the inputs were identical.
