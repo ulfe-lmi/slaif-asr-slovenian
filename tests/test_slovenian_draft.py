@@ -10,6 +10,12 @@ from scripts.review_slovenian_draft import prepare, summarize
 
 
 class DraftTests(unittest.TestCase):
+    def test_expanded_cells_are_distinct_from_pilot(self):
+        cells = list(plan("fixture", expanded=True))
+        self.assertEqual(len({(cell[0], cell[1]) for cell in cells}), 160)
+        self.assertEqual([cell[-1]["seed"] for cell in cells], list(range(5300, 5460)))
+        self.assertEqual({cell[-1]["max_tokens"] for cell in cells}, {10240})
+
     def test_summary_does_not_span_sentences_or_expose_tokens(self):
         result = summarize([dict(spoken_text="Še čaj?"), dict(spoken_text="Še žlico!")])
         self.assertEqual(result["distinct_word_forms"], 3)

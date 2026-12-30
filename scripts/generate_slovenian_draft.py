@@ -1,6 +1,7 @@
 """WO 0051. Generate unreviewed synthetic text only, never audio or training input."""
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -32,12 +33,27 @@ FEATURES = (
 LINES = 10
 ROLE = "synthetic_candidate"
 CORPUS = "sl-mistral-draft-v2"
+EXPANDED = "sl-mistral-expanded-v1"
+EXPANDED_DOMAINS = DOMAINS + (
+    "razmere v gorah", "knjižnica in izposoja", "delo v manjši delavnici",
+    "gospodarjenje z odpadki", "vreme na podeželju", "življenje ob morju",
+    "opazovanje živali", "usklajevanje izmenskega dela", "radijske oddaje",
+    "računalniki in povezljivost", "urejanje stanovanja", "nakup na tržnici",
+)
+EXPANDED_REGISTERS = REGISTERS + (
+    ("kratek ukaz ali opozorilo sodelavcu", 4, 10),
+    ("pripoved o nepričakovanem preteklem dogodku", 12, 24),
+    ("odgovor na vprašanje v radijskem intervjuju", 12, 25),
+    ("vljudno nestrinjanje na sestanku", 8, 17),
+    ("stvarno pojasnilo s količino, datumom ali časom", 10, 22),
+)
 
 
-def plan(model: str):
-    for i, domain in enumerate(DOMAINS):
-        for j, (register, low, high) in enumerate(REGISTERS):
-            feature = FEATURES[(i * len(REGISTERS) + j + i // 2) % len(FEATURES)]
+def plan(model: str, *, expanded: bool = False):
+    domains, registers = (EXPANDED_DOMAINS, EXPANDED_REGISTERS) if expanded else (DOMAINS, REGISTERS)
+    for i, domain in enumerate(domains):
+        for j, (register, low, high) in enumerate(registers):
+            feature = FEATURES[(i * len(registers) + j + i // 2) % len(FEATURES)]
             prompt = (
                 f"Napiši {LINES} izvirnih, naravnih in med seboj neodvisnih slovenskih povedi. "
                 f"Tema: {domain}. Govorni položaj: {register}. "
@@ -55,9 +71,9 @@ def plan(model: str):
                 "velelnik, pri vprašanjih različne vprašalnice. Izogibaj se ustaljenim frazam. "
                 "Izberi različne vidike teme in različne govorce."
             )
-            seed = 5200 + i * len(REGISTERS) + j
+            seed = (5300 if expanded else 5200) + i * len(registers) + j
             request = dict(model=model, messages=[dict(role="user", content=prompt)],
-                           max_tokens=8192, seed=seed,
+                           max_tokens=10240 if expanded else 8192, seed=seed,
                            temperature=0.75, reasoning_effort="low")
             yield domain, register, feature, low, high, request
 
@@ -81,7 +97,7 @@ def complete(base: str, key: str, payload: dict) -> str:
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.build_opener(NoRedirect).open(request, timeout=150) as response:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=240) as response:
             choice = json.load(response)["choices"][0]
         if choice["finish_reason"] == "stop" and isinstance(choice["message"]["content"], str):
             return choice["message"]["content"]
@@ -106,20 +122,21 @@ def screen(text: str, low: int, high: int, seen: set[str]) -> str | None:
     return None
 
 
-def generate(folder: Path, model: str, submit) -> dict:
+def generate(folder: Path, model: str, submit, *, expanded: bool = False) -> dict:
+    corpus = EXPANDED if expanded else CORPUS
     config = load_json(REPO_ROOT / "configs/data_quality/training_text_v1.json")
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     candidates, cells = [], []
     seen = set()
     rejected = Counter()
-    for domain, register, feature, low, high, request in plan(model):
+    for domain, register, feature, low, high, request in plan(model, expanded=expanded):
         seed = request["seed"]
         group = f"draft-{seed}"
         try:
             lines = [normalize_record_text(s) for s in submit(request).splitlines() if s.strip()]
         except IncompleteResponse:
             lines = []
-        provenance = dict(model=model, revision=None, seed=seed, prompt_revision=CORPUS,
+        provenance = dict(model=model, revision=None, seed=seed, prompt_revision=corpus,
                           request_sha256=canonical_json_sha256(request), register=register,
                           requested_feature=feature, output_sha256=canonical_json_sha256(lines))
         before = len(candidates)
@@ -142,7 +159,7 @@ def generate(folder: Path, model: str, submit) -> dict:
         atomic_write_json(folder / f"{group}.local.json", dict(request=request, lines=lines))
     output = folder / "candidates.local.jsonl"
     atomic_write_jsonl(output, candidates)
-    summary = dict(corpus_id=CORPUS, requested=len(cells) * LINES, generated=sum(c["generated"] for c in cells),
+    summary = dict(corpus_id=corpus, requested=len(cells) * LINES, generated=sum(c["generated"] for c in cells),
                    retained=len(candidates), accepted=0, rejected=dict(rejected), retries=0,
                    missing_cells=sum(c["generated"] == 0 for c in cells),
                    draft_shortfall=sum(max(0, 8 - c["retained"]) for c in cells),
@@ -153,8 +170,12 @@ def generate(folder: Path, model: str, submit) -> dict:
 
 def main():
     os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expanded", action="store_true", help="Run the separate 160-cell draft plan")
+    expanded = parser.parse_args().expanded
     base, key, model = (os.environ["DRAFT_" + name] for name in ("API_BASE", "API_KEY", "MODEL"))
-    summary = generate(REPO_ROOT / "runs" / CORPUS, model, lambda payload: complete(base, key, payload))
+    summary = generate(REPO_ROOT / "runs" / (EXPANDED if expanded else CORPUS), model,
+                       lambda payload: complete(base, key, payload), expanded=expanded)
     print(json.dumps({key: value for key, value in summary.items() if key != "cells"}))
 
 

@@ -1,6 +1,7 @@
 """Measure draft diversity and prepare a local, unapproved review sheet."""
 from __future__ import annotations
 
+import argparse
 import os
 from collections import Counter
 from pathlib import Path
@@ -51,4 +52,7 @@ def prepare(folder: Path) -> None:
 
 if __name__ == "__main__":
     os.umask(0o077)
-    prepare(REPO_ROOT / "runs/sl-mistral-draft-v2")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expanded", action="store_true")
+    name = "sl-mistral-expanded-v1" if parser.parse_args().expanded else "sl-mistral-draft-v2"
+    prepare(REPO_ROOT / "runs" / name)

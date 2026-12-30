@@ -71,3 +71,19 @@ No v1 text, prompt completions or rows may enter the second pool as input.
 Do not combine pools or use one as a holdout. Record the full outcome even if
 v2 also fails. This changes seeds and prompts, so it cannot establish a
 causal effect. Both experiments stop at unapproved text.
+
+## Operator-requested larger draft
+
+After both pilots, expand the v2 strategy as one new candidate-only draft,
+sl-mistral-expanded-v1. Can a single deployment cover more domains and
+discourse functions while remaining below the same repetition thresholds?
+Use 20 domains and eight registers enumerated in the committed plan. Request
+ten items per cell (1,600 total), targeting eight reviewable drafts per cell.
+Use seeds 5300 through 5459, temperature 0.75, low reasoning effort and
+up to 10,240 response tokens. One sequential request per cell. Do not retry
+truncation, fill deficits, reuse pilot rows or change thresholds. Retain the
+same reference protections, schema, review requirements, provisional rights
+status and prohibitions as the pilots. Only aggregate evidence enters Git.
+Require all rows to be reviewed before any subsequent admission decision.
+Run focused tests, the official validator, private review preparation only
+if DRAFT with protected checks passed, and repository CI.
