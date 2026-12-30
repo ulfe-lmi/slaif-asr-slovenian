@@ -25,6 +25,7 @@ norecursedirs = [
   ".git",
   ".external",
   ".venv",
+  ".venv-unified",
   ".venv-gams",
   ".venv-piper",
   ".venv-supertonic",

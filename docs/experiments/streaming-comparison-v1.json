@@ -1,0 +1,2038 @@
+{
+  "protocol": "0050",
+  "evaluation_only": true,
+  "trainable_parameters": 0,
+  "training": false,
+  "release_decision": "none",
+  "canonical_artur_j": "verified",
+  "slaif0031": "ENVIRONMENT_BLOCKED",
+  "completed_measurements": {
+    "real": 24,
+    "diagnostic": 2,
+    "synthetic": 9
+  },
+  "reports": [
+    {
+      "audio_seconds": 1049.59,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-sox-repeatable-diagnostic": {
+          "manifest_sha256": "f0c0cbd20014673e86fff1f1b293df2fc22cf4244d81e8f66cff564deec9011a",
+          "normalized": {
+            "corpus_cer": 29.434,
+            "corpus_wer": 67.89,
+            "deletions": 445,
+            "empty_hypothesis_count": 12,
+            "insertions": 99,
+            "mean_utterance_cer": 34.183,
+            "mean_utterance_wer": 76.963,
+            "median_utterance_cer": 23.385,
+            "median_utterance_wer": 75,
+            "substitutions": 1010,
+            "total_character_edits": 4159,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1554
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "fc896edb62b0ea08002c6ec210f6683f261d3e75ea86a40efa2ebb5329bd7c0e",
+          "raw": {
+            "corpus_cer": 32.544,
+            "corpus_wer": 74.978,
+            "empty_hypothesis_count": 12,
+            "mean_utterance_cer": 37.809,
+            "mean_utterance_wer": 84.458,
+            "median_utterance_cer": 26.667,
+            "median_utterance_wer": 82.576,
+            "total_character_edits": 4727,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1717
+          },
+          "rows": 256
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5445,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.239005,
+      "target_lang": "sl-SI",
+      "wall_seconds": 250.85734
+    },
+    {
+      "audio_seconds": 8173.14,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "1382061d62e51e1514d86cd50d59301b5a740b5e6152ed725d88082464a4a5af",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 16.423,
+            "corpus_wer": 52.703,
+            "deletions": 1194,
+            "empty_hypothesis_count": 1,
+            "insertions": 688,
+            "mean_utterance_cer": 17.067,
+            "mean_utterance_wer": 53.532,
+            "median_utterance_cer": 13.875,
+            "median_utterance_wer": 52.941,
+            "substitutions": 6823,
+            "total_character_edits": 17027,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 8705
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 19.659,
+            "corpus_wer": 62.722,
+            "empty_hypothesis_count": 1,
+            "mean_utterance_cer": 20.392,
+            "mean_utterance_wer": 63.832,
+            "median_utterance_cer": 17.391,
+            "median_utterance_wer": 62.963,
+            "total_character_edits": 20400,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 10329
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5501,
+      "repository_commit": "f0ff671cebe580801cf77ed35a06e1d5c7aa3690",
+      "rtf": 0.108873,
+      "target_lang": "sl-SI",
+      "wall_seconds": 889.835041
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-sox-repeatable-diagnostic": {
+          "manifest_sha256": "f0c0cbd20014673e86fff1f1b293df2fc22cf4244d81e8f66cff564deec9011a",
+          "normalized": {
+            "corpus_cer": 6.999,
+            "corpus_wer": 25.732,
+            "deletions": 90,
+            "empty_hypothesis_count": 0,
+            "insertions": 74,
+            "mean_utterance_cer": 10.691,
+            "mean_utterance_wer": 33.553,
+            "median_utterance_cer": 4.878,
+            "median_utterance_wer": 20,
+            "substitutions": 425,
+            "total_character_edits": 989,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 589
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "fc896edb62b0ea08002c6ec210f6683f261d3e75ea86a40efa2ebb5329bd7c0e",
+          "raw": {
+            "corpus_cer": 9.59,
+            "corpus_wer": 36.681,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 13.561,
+            "mean_utterance_wer": 45.903,
+            "median_utterance_cer": 7.343,
+            "median_utterance_wer": 33.333,
+            "total_character_edits": 1393,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 840
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 11.631,
+            "corpus_wer": 33.039,
+            "deletions": 629,
+            "empty_hypothesis_count": 0,
+            "insertions": 743,
+            "mean_utterance_cer": 12.167,
+            "mean_utterance_wer": 33.993,
+            "median_utterance_cer": 8.135,
+            "median_utterance_wer": 31.909,
+            "substitutions": 4085,
+            "total_character_edits": 12059,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5457
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 14.894,
+            "corpus_wer": 46.332,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 15.55,
+            "mean_utterance_wer": 47.64,
+            "median_utterance_cer": 11.582,
+            "median_utterance_wer": 45.455,
+            "total_character_edits": 15455,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7630
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5511,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.113686,
+      "target_lang": "sl-SI",
+      "wall_seconds": 1048.49104
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          13
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 27.891,
+            "corpus_wer": 64.22,
+            "deletions": 441,
+            "empty_hypothesis_count": 13,
+            "insertions": 85,
+            "mean_utterance_cer": 31.814,
+            "mean_utterance_wer": 73.458,
+            "median_utterance_cer": 19.451,
+            "median_utterance_wer": 66.667,
+            "substitutions": 944,
+            "total_character_edits": 3941,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1470
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 30.864,
+            "corpus_wer": 72.402,
+            "empty_hypothesis_count": 13,
+            "mean_utterance_cer": 35.344,
+            "mean_utterance_wer": 82.045,
+            "median_utterance_cer": 23.316,
+            "median_utterance_wer": 76.462,
+            "total_character_edits": 4483,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1658
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 15.719,
+            "corpus_wer": 50.378,
+            "deletions": 1163,
+            "empty_hypothesis_count": 0,
+            "insertions": 689,
+            "mean_utterance_cer": 16.168,
+            "mean_utterance_wer": 51.12,
+            "median_utterance_cer": 13.043,
+            "median_utterance_wer": 50,
+            "substitutions": 6469,
+            "total_character_edits": 16297,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 8321
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 19.14,
+            "corpus_wer": 61.228,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 19.706,
+            "mean_utterance_wer": 62.276,
+            "median_utterance_cer": 16.667,
+            "median_utterance_wer": 61.538,
+            "total_character_edits": 19861,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 10083
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 1120,
+      "peak_mib": 5529,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.051079,
+      "target_lang": "sl-SI",
+      "wall_seconds": 471.085991
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          1
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 28.882,
+            "corpus_wer": 69.026,
+            "deletions": 400,
+            "empty_hypothesis_count": 12,
+            "insertions": 106,
+            "mean_utterance_cer": 33.922,
+            "mean_utterance_wer": 77.915,
+            "median_utterance_cer": 24.21,
+            "median_utterance_wer": 75,
+            "substitutions": 1074,
+            "total_character_edits": 4081,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1580
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 32.021,
+            "corpus_wer": 75.983,
+            "empty_hypothesis_count": 12,
+            "mean_utterance_cer": 37.377,
+            "mean_utterance_wer": 85.599,
+            "median_utterance_cer": 28.103,
+            "median_utterance_wer": 81.818,
+            "total_character_edits": 4651,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1740
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 17.141,
+            "corpus_wer": 53.502,
+            "deletions": 1320,
+            "empty_hypothesis_count": 0,
+            "insertions": 684,
+            "mean_utterance_cer": 17.614,
+            "mean_utterance_wer": 54.297,
+            "median_utterance_cer": 13.995,
+            "median_utterance_wer": 53.333,
+            "substitutions": 6833,
+            "total_character_edits": 17772,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 8837
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 20.134,
+            "corpus_wer": 62.643,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 20.685,
+            "mean_utterance_wer": 63.565,
+            "median_utterance_cer": 17.296,
+            "median_utterance_wer": 62.623,
+            "total_character_edits": 20893,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 10316
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 160,
+      "peak_mib": 5471,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.208114,
+      "target_lang": "sl-SI",
+      "wall_seconds": 1919.379671
+    },
+    {
+      "audio_seconds": 1049.59,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 29.016,
+            "corpus_wer": 67.453,
+            "deletions": 424,
+            "empty_hypothesis_count": 12,
+            "insertions": 99,
+            "mean_utterance_cer": 33.831,
+            "mean_utterance_wer": 76.555,
+            "median_utterance_cer": 22.642,
+            "median_utterance_wer": 75,
+            "substitutions": 1021,
+            "total_character_edits": 4100,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1544
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 32.234,
+            "corpus_wer": 74.585,
+            "empty_hypothesis_count": 12,
+            "mean_utterance_cer": 37.563,
+            "mean_utterance_wer": 84.095,
+            "median_utterance_cer": 25.944,
+            "median_utterance_wer": 82.576,
+            "total_character_edits": 4682,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1708
+          },
+          "rows": 256
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5449,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.243918,
+      "target_lang": "sl-SI",
+      "wall_seconds": 256.013421
+    },
+    {
+      "audio_seconds": 914.878002,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "synthetic-holdout-F5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 24.727,
+            "corpus_wer": 58.23,
+            "deletions": 160,
+            "empty_hypothesis_count": 12,
+            "insertions": 15,
+            "mean_utterance_cer": 29.839,
+            "mean_utterance_wer": 64.117,
+            "median_utterance_cer": 16.065,
+            "median_utterance_wer": 66.667,
+            "substitutions": 200,
+            "total_character_edits": 882,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 375
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "484b4716f1682ff26a3ee54dae84416bcb88833ede2cf13140b22f6247c5f6dd",
+          "raw": {
+            "corpus_cer": 27.068,
+            "corpus_wer": 65.888,
+            "empty_hypothesis_count": 12,
+            "mean_utterance_cer": 32.34,
+            "mean_utterance_wer": 71.644,
+            "median_utterance_cer": 19.649,
+            "median_utterance_wer": 77.5,
+            "total_character_edits": 998,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 423
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-M5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 30.838,
+            "corpus_wer": 61.18,
+            "deletions": 188,
+            "empty_hypothesis_count": 17,
+            "insertions": 9,
+            "mean_utterance_cer": 35.648,
+            "mean_utterance_wer": 66.809,
+            "median_utterance_cer": 20.754,
+            "median_utterance_wer": 66.667,
+            "substitutions": 197,
+            "total_character_edits": 1100,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 394
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "095a9a50c68c5ecc95fca09b25beb5772132107006aa323f080a4b28d1627db9",
+          "raw": {
+            "corpus_cer": 32.601,
+            "corpus_wer": 67.134,
+            "empty_hypothesis_count": 17,
+            "mean_utterance_cer": 37.369,
+            "mean_utterance_wer": 72.563,
+            "median_utterance_cer": 22.401,
+            "median_utterance_wer": 80,
+            "total_character_edits": 1202,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 431
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-piper": {
+          "manifest_sha256": "7848f57e1fb65a2ef514815eec8092cd0a205b29819f6afeb767ea951473990d",
+          "normalized": {
+            "corpus_cer": 47.295,
+            "corpus_wer": 84.317,
+            "deletions": 153,
+            "empty_hypothesis_count": 17,
+            "insertions": 42,
+            "mean_utterance_cer": 53.842,
+            "mean_utterance_wer": 88.501,
+            "median_utterance_cer": 45.227,
+            "median_utterance_wer": 88.194,
+            "substitutions": 348,
+            "total_character_edits": 1687,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 543
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "20abcfbd2e0361b5f2823dde8bbc5b83bdd223905133c121469e07c01356e4b7",
+          "raw": {
+            "corpus_cer": 48.956,
+            "corpus_wer": 85.67,
+            "empty_hypothesis_count": 17,
+            "mean_utterance_cer": 55.321,
+            "mean_utterance_wer": 89.762,
+            "median_utterance_cer": 47.81,
+            "median_utterance_wer": 100,
+            "total_character_edits": 1805,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 550
+          },
+          "rows": 96
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5449,
+      "repository_commit": "c0df231f063b3fe007090414a45d3ee0d7761e23",
+      "rtf": 0.248875,
+      "target_lang": "sl-SI",
+      "wall_seconds": 227.690465
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "base",
+      "checkpoint": {
+        "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+        "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+        "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          6
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 27.65,
+            "corpus_wer": 65.837,
+            "deletions": 434,
+            "empty_hypothesis_count": 16,
+            "insertions": 84,
+            "mean_utterance_cer": 31.902,
+            "mean_utterance_wer": 73.452,
+            "median_utterance_cer": 20.241,
+            "median_utterance_wer": 66.667,
+            "substitutions": 989,
+            "total_character_edits": 3907,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1507
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 30.885,
+            "corpus_wer": 73.362,
+            "empty_hypothesis_count": 16,
+            "mean_utterance_cer": 35.575,
+            "mean_utterance_wer": 81.954,
+            "median_utterance_cer": 24.556,
+            "median_utterance_wer": 77.778,
+            "total_character_edits": 4486,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1680
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 16.24,
+            "corpus_wer": 51.819,
+            "deletions": 1216,
+            "empty_hypothesis_count": 1,
+            "insertions": 696,
+            "mean_utterance_cer": 16.82,
+            "mean_utterance_wer": 52.667,
+            "median_utterance_cer": 13.741,
+            "median_utterance_wer": 52.381,
+            "substitutions": 6647,
+            "total_character_edits": 16837,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 8559
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 19.6,
+            "corpus_wer": 62.199,
+            "empty_hypothesis_count": 1,
+            "mean_utterance_cer": 20.295,
+            "mean_utterance_wer": 63.362,
+            "median_utterance_cer": 17.391,
+            "median_utterance_wer": 62.623,
+            "total_character_edits": 20339,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 10243
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 560,
+      "peak_mib": 5451,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.076707,
+      "target_lang": "sl-SI",
+      "wall_seconds": 707.45241
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          13
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 6.143,
+            "corpus_wer": 23.198,
+            "deletions": 87,
+            "empty_hypothesis_count": 0,
+            "insertions": 66,
+            "mean_utterance_cer": 9.789,
+            "mean_utterance_wer": 30.512,
+            "median_utterance_cer": 3.739,
+            "median_utterance_wer": 17.157,
+            "substitutions": 378,
+            "total_character_edits": 868,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 531
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 8.482,
+            "corpus_wer": 33.45,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 12.374,
+            "mean_utterance_wer": 41.955,
+            "median_utterance_cer": 6.667,
+            "median_utterance_wer": 30,
+            "total_character_edits": 1232,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 766
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 11.251,
+            "corpus_wer": 31.598,
+            "deletions": 577,
+            "empty_hypothesis_count": 0,
+            "insertions": 726,
+            "mean_utterance_cer": 11.761,
+            "mean_utterance_wer": 32.369,
+            "median_utterance_cer": 7.88,
+            "median_utterance_wer": 30,
+            "substitutions": 3916,
+            "total_character_edits": 11665,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5219
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 14.645,
+            "corpus_wer": 45.64,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 15.279,
+            "mean_utterance_wer": 46.84,
+            "median_utterance_cer": 11.385,
+            "median_utterance_wer": 45,
+            "total_character_edits": 15197,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7516
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 1120,
+      "peak_mib": 5513,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.04691,
+      "target_lang": "sl-SI",
+      "wall_seconds": 432.635971
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          1
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 7.65,
+            "corpus_wer": 27.348,
+            "deletions": 92,
+            "empty_hypothesis_count": 0,
+            "insertions": 72,
+            "mean_utterance_cer": 11.378,
+            "mean_utterance_wer": 35.057,
+            "median_utterance_cer": 5.505,
+            "median_utterance_wer": 23.077,
+            "substitutions": 462,
+            "total_character_edits": 1081,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 626
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 10.348,
+            "corpus_wer": 38.297,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 14.426,
+            "mean_utterance_wer": 47.895,
+            "median_utterance_cer": 9.161,
+            "median_utterance_wer": 36.364,
+            "total_character_edits": 1503,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 877
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 11.903,
+            "corpus_wer": 33.904,
+            "deletions": 655,
+            "empty_hypothesis_count": 0,
+            "insertions": 756,
+            "mean_utterance_cer": 12.48,
+            "mean_utterance_wer": 34.896,
+            "median_utterance_cer": 8.393,
+            "median_utterance_wer": 33.333,
+            "substitutions": 4189,
+            "total_character_edits": 12341,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5600
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 15.062,
+            "corpus_wer": 46.593,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 15.738,
+            "mean_utterance_wer": 47.889,
+            "median_utterance_cer": 11.538,
+            "median_utterance_wer": 46.154,
+            "total_character_edits": 15630,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7673
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 160,
+      "peak_mib": 5495,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.206583,
+      "target_lang": "sl-SI",
+      "wall_seconds": 1905.255115
+    },
+    {
+      "audio_seconds": 1049.59,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 7.021,
+            "corpus_wer": 25.732,
+            "deletions": 91,
+            "empty_hypothesis_count": 0,
+            "insertions": 74,
+            "mean_utterance_cer": 10.723,
+            "mean_utterance_wer": 33.655,
+            "median_utterance_cer": 4.878,
+            "median_utterance_wer": 20,
+            "substitutions": 424,
+            "total_character_edits": 992,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 589
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 9.604,
+            "corpus_wer": 36.681,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 13.586,
+            "mean_utterance_wer": 46.001,
+            "median_utterance_cer": 7.53,
+            "median_utterance_wer": 33.333,
+            "total_character_edits": 1395,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 840
+          },
+          "rows": 256
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5445,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.206701,
+      "target_lang": "sl-SI",
+      "wall_seconds": 216.950979
+    },
+    {
+      "audio_seconds": 914.878002,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          3
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "synthetic-holdout-F5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 2.495,
+            "corpus_wer": 9.783,
+            "deletions": 11,
+            "empty_hypothesis_count": 0,
+            "insertions": 5,
+            "mean_utterance_cer": 2.617,
+            "mean_utterance_wer": 10.675,
+            "median_utterance_cer": 0,
+            "median_utterance_wer": 0,
+            "substitutions": 47,
+            "total_character_edits": 89,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 63
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "484b4716f1682ff26a3ee54dae84416bcb88833ede2cf13140b22f6247c5f6dd",
+          "raw": {
+            "corpus_cer": 3.906,
+            "corpus_wer": 17.601,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 4.263,
+            "mean_utterance_wer": 19.895,
+            "median_utterance_cer": 2.679,
+            "median_utterance_wer": 15.476,
+            "total_character_edits": 144,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 113
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-M5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 2.271,
+            "corpus_wer": 9.006,
+            "deletions": 11,
+            "empty_hypothesis_count": 0,
+            "insertions": 4,
+            "mean_utterance_cer": 2.261,
+            "mean_utterance_wer": 9.181,
+            "median_utterance_cer": 0,
+            "median_utterance_wer": 0,
+            "substitutions": 43,
+            "total_character_edits": 81,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 58
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "095a9a50c68c5ecc95fca09b25beb5772132107006aa323f080a4b28d1627db9",
+          "raw": {
+            "corpus_cer": 3.743,
+            "corpus_wer": 16.822,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 4.015,
+            "mean_utterance_wer": 18.473,
+            "median_utterance_cer": 2.222,
+            "median_utterance_wer": 13.393,
+            "total_character_edits": 138,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 108
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-piper": {
+          "manifest_sha256": "7848f57e1fb65a2ef514815eec8092cd0a205b29819f6afeb767ea951473990d",
+          "normalized": {
+            "corpus_cer": 6.056,
+            "corpus_wer": 20.963,
+            "deletions": 16,
+            "empty_hypothesis_count": 0,
+            "insertions": 10,
+            "mean_utterance_cer": 6.956,
+            "mean_utterance_wer": 22.813,
+            "median_utterance_cer": 5.196,
+            "median_utterance_wer": 20,
+            "substitutions": 109,
+            "total_character_edits": 216,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 135
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "20abcfbd2e0361b5f2823dde8bbc5b83bdd223905133c121469e07c01356e4b7",
+          "raw": {
+            "corpus_cer": 8.327,
+            "corpus_wer": 27.882,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 9.79,
+            "mean_utterance_wer": 30.621,
+            "median_utterance_cer": 7.596,
+            "median_utterance_wer": 27.922,
+            "total_character_edits": 307,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 179
+          },
+          "rows": 96
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 320,
+      "peak_mib": 5485,
+      "repository_commit": "c0df231f063b3fe007090414a45d3ee0d7761e23",
+      "rtf": 0.221494,
+      "target_lang": "sl-SI",
+      "wall_seconds": 202.639903
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "mediaatlas",
+      "checkpoint": {
+        "filename": "nemotron_sl.nemo",
+        "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+        "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+        "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "cache": [
+          56,
+          6
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 6.447,
+            "corpus_wer": 24.421,
+            "deletions": 86,
+            "empty_hypothesis_count": 0,
+            "insertions": 72,
+            "mean_utterance_cer": 9.957,
+            "mean_utterance_wer": 31.527,
+            "median_utterance_cer": 3.739,
+            "median_utterance_wer": 20,
+            "substitutions": 401,
+            "total_character_edits": 911,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 559
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 8.874,
+            "corpus_wer": 34.585,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 12.621,
+            "mean_utterance_wer": 42.778,
+            "median_utterance_cer": 6.897,
+            "median_utterance_wer": 33.333,
+            "total_character_edits": 1289,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 792
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 11.442,
+            "corpus_wer": 32.294,
+            "deletions": 612,
+            "empty_hypothesis_count": 0,
+            "insertions": 720,
+            "mean_utterance_cer": 11.925,
+            "mean_utterance_wer": 33.058,
+            "median_utterance_cer": 7.921,
+            "median_utterance_wer": 30.769,
+            "substitutions": 4002,
+            "total_character_edits": 11863,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5334
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 14.735,
+            "corpus_wer": 45.743,
+            "empty_hypothesis_count": 0,
+            "mean_utterance_cer": 15.344,
+            "mean_utterance_wer": 46.946,
+            "median_utterance_cer": 11.111,
+            "median_utterance_wer": 44.444,
+            "total_character_edits": 15290,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7533
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+      "nominal_ms": 560,
+      "peak_mib": 5467,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.072989,
+      "target_lang": "sl-SI",
+      "wall_seconds": 673.15451
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "unified",
+      "checkpoint": {
+        "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+        "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "buffered_seconds": [
+          5.6,
+          0.56,
+          0.56
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 23.461,
+            "corpus_wer": 44.736,
+            "deletions": 398,
+            "empty_hypothesis_count": 22,
+            "insertions": 46,
+            "mean_utterance_cer": 28.351,
+            "mean_utterance_wer": 53.663,
+            "median_utterance_cer": 11.111,
+            "median_utterance_wer": 42.857,
+            "substitutions": 580,
+            "total_character_edits": 3315,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1024
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 26.169,
+            "corpus_wer": 55.59,
+            "empty_hypothesis_count": 22,
+            "mean_utterance_cer": 31.333,
+            "mean_utterance_wer": 65.806,
+            "median_utterance_cer": 14.46,
+            "median_utterance_wer": 55.556,
+            "total_character_edits": 3801,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1273
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 12.093,
+            "corpus_wer": 30.92,
+            "deletions": 851,
+            "empty_hypothesis_count": 2,
+            "insertions": 378,
+            "mean_utterance_cer": 12.335,
+            "mean_utterance_wer": 31.676,
+            "median_utterance_cer": 7.537,
+            "median_utterance_wer": 27.778,
+            "substitutions": 3878,
+            "total_character_edits": 12538,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5107
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 15.188,
+            "corpus_wer": 43.83,
+            "empty_hypothesis_count": 2,
+            "mean_utterance_cer": 15.554,
+            "mean_utterance_wer": 45.027,
+            "median_utterance_cer": 10.88,
+            "median_utterance_wer": 42.105,
+            "total_character_edits": 15760,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7218
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+      "nominal_ms": 1120,
+      "peak_mib": 5373,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.062128,
+      "target_lang": "sl",
+      "wall_seconds": 572.990961
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "unified",
+      "checkpoint": {
+        "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+        "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "buffered_seconds": [
+          5.6,
+          0.08,
+          0.08
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 36.921,
+            "corpus_wer": 62.516,
+            "deletions": 651,
+            "empty_hypothesis_count": 40,
+            "insertions": 50,
+            "mean_utterance_cer": 41.691,
+            "mean_utterance_wer": 70.822,
+            "median_utterance_cer": 22.295,
+            "median_utterance_wer": 62.5,
+            "substitutions": 730,
+            "total_character_edits": 5217,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1431
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 39.332,
+            "corpus_wer": 70.873,
+            "empty_hypothesis_count": 40,
+            "mean_utterance_cer": 44.201,
+            "mean_utterance_wer": 79.964,
+            "median_utterance_cer": 25.76,
+            "median_utterance_wer": 75,
+            "total_character_edits": 5713,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1623
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 20.794,
+            "corpus_wer": 44.996,
+            "deletions": 1728,
+            "empty_hypothesis_count": 10,
+            "insertions": 402,
+            "mean_utterance_cer": 21.569,
+            "mean_utterance_wer": 46.44,
+            "median_utterance_cer": 13.924,
+            "median_utterance_wer": 42.857,
+            "substitutions": 5302,
+            "total_character_edits": 21559,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 7432
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 23.333,
+            "corpus_wer": 54.172,
+            "empty_hypothesis_count": 10,
+            "mean_utterance_cer": 24.226,
+            "mean_utterance_wer": 55.772,
+            "median_utterance_cer": 17.029,
+            "median_utterance_wer": 53.452,
+            "total_character_edits": 24212,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 8921
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+      "nominal_ms": 160,
+      "peak_mib": 5393,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.356376,
+      "target_lang": "sl",
+      "wall_seconds": 3286.758345
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "unified",
+      "checkpoint": {
+        "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+        "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "buffered_seconds": [
+          5.6,
+          0.08,
+          0.24
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 30.835,
+            "corpus_wer": 55.745,
+            "deletions": 500,
+            "empty_hypothesis_count": 26,
+            "insertions": 60,
+            "mean_utterance_cer": 35.462,
+            "mean_utterance_wer": 64.669,
+            "median_utterance_cer": 17.778,
+            "median_utterance_wer": 51,
+            "substitutions": 716,
+            "total_character_edits": 4357,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1276
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 33.322,
+            "corpus_wer": 64.76,
+            "empty_hypothesis_count": 26,
+            "mean_utterance_cer": 38.134,
+            "mean_utterance_wer": 74.086,
+            "median_utterance_cer": 21.305,
+            "median_utterance_wer": 66.667,
+            "total_character_edits": 4840,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1483
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 18.108,
+            "corpus_wer": 40.147,
+            "deletions": 1465,
+            "empty_hypothesis_count": 7,
+            "insertions": 388,
+            "mean_utterance_cer": 18.648,
+            "mean_utterance_wer": 41.44,
+            "median_utterance_cer": 11.458,
+            "median_utterance_wer": 37.716,
+            "substitutions": 4778,
+            "total_character_edits": 18774,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 6631
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 20.855,
+            "corpus_wer": 50.559,
+            "empty_hypothesis_count": 7,
+            "mean_utterance_cer": 21.506,
+            "mean_utterance_wer": 52.035,
+            "median_utterance_cer": 14.706,
+            "median_utterance_wer": 50,
+            "total_character_edits": 21641,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 8326
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+      "nominal_ms": 320,
+      "peak_mib": 5373,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.355544,
+      "target_lang": "sl",
+      "wall_seconds": 3279.086276
+    },
+    {
+      "audio_seconds": 914.878002,
+      "batch_size": 1,
+      "candidate": "unified",
+      "checkpoint": {
+        "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+        "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "buffered_seconds": [
+          5.6,
+          0.08,
+          0.24
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "synthetic-holdout-F5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 10.345,
+            "corpus_wer": 27.795,
+            "deletions": 59,
+            "empty_hypothesis_count": 1,
+            "insertions": 1,
+            "mean_utterance_cer": 12.71,
+            "mean_utterance_wer": 32.124,
+            "median_utterance_cer": 4,
+            "median_utterance_wer": 19.091,
+            "substitutions": 119,
+            "total_character_edits": 369,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 179
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "484b4716f1682ff26a3ee54dae84416bcb88833ede2cf13140b22f6247c5f6dd",
+          "raw": {
+            "corpus_cer": 12.205,
+            "corpus_wer": 35.981,
+            "empty_hypothesis_count": 1,
+            "mean_utterance_cer": 14.803,
+            "mean_utterance_wer": 41.001,
+            "median_utterance_cer": 6.782,
+            "median_utterance_wer": 33.333,
+            "total_character_edits": 450,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 231
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-M5": {
+          "manifest_sha256": "51d08b6b2094027471f430185b4808ccb3f18fb70675cc3988fb13fde6da067f",
+          "normalized": {
+            "corpus_cer": 14.606,
+            "corpus_wer": 34.783,
+            "deletions": 74,
+            "empty_hypothesis_count": 3,
+            "insertions": 8,
+            "mean_utterance_cer": 17.945,
+            "mean_utterance_wer": 41.67,
+            "median_utterance_cer": 6.981,
+            "median_utterance_wer": 33.333,
+            "substitutions": 142,
+            "total_character_edits": 521,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 224
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "095a9a50c68c5ecc95fca09b25beb5772132107006aa323f080a4b28d1627db9",
+          "raw": {
+            "corpus_cer": 16.382,
+            "corpus_wer": 42.991,
+            "empty_hypothesis_count": 3,
+            "mean_utterance_cer": 19.891,
+            "mean_utterance_wer": 50.171,
+            "median_utterance_cer": 9.688,
+            "median_utterance_wer": 42.857,
+            "total_character_edits": 604,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 276
+          },
+          "rows": 96
+        },
+        "synthetic-holdout-piper": {
+          "manifest_sha256": "7848f57e1fb65a2ef514815eec8092cd0a205b29819f6afeb767ea951473990d",
+          "normalized": {
+            "corpus_cer": 29.745,
+            "corpus_wer": 68.478,
+            "deletions": 110,
+            "empty_hypothesis_count": 3,
+            "insertions": 15,
+            "mean_utterance_cer": 32.206,
+            "mean_utterance_wer": 72.596,
+            "median_utterance_cer": 25,
+            "median_utterance_wer": 80,
+            "substitutions": 316,
+            "total_character_edits": 1061,
+            "total_reference_characters": 3567,
+            "total_reference_words": 644,
+            "total_word_edits": 441
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "20abcfbd2e0361b5f2823dde8bbc5b83bdd223905133c121469e07c01356e4b7",
+          "raw": {
+            "corpus_cer": 32.086,
+            "corpus_wer": 75.389,
+            "empty_hypothesis_count": 3,
+            "mean_utterance_cer": 35.081,
+            "mean_utterance_wer": 79.56,
+            "median_utterance_cer": 28.961,
+            "median_utterance_wer": 83.333,
+            "total_character_edits": 1183,
+            "total_reference_characters": 3687,
+            "total_reference_words": 642,
+            "total_word_edits": 484
+          },
+          "rows": 96
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+      "nominal_ms": 320,
+      "peak_mib": 5367,
+      "repository_commit": "c0df231f063b3fe007090414a45d3ee0d7761e23",
+      "rtf": 0.459335,
+      "target_lang": "sl",
+      "wall_seconds": 420.235437
+    },
+    {
+      "audio_seconds": 9222.73,
+      "batch_size": 1,
+      "candidate": "unified",
+      "checkpoint": {
+        "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+        "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+      },
+      "config_sha256": "e926b742cb368485baa190f321c3652c92aa398b610b0523a5f68741c40869f9",
+      "context": {
+        "buffered_seconds": [
+          5.6,
+          0.16,
+          0.4
+        ]
+      },
+      "duration_bucketing": false,
+      "gates": {
+        "artur-j-public-gate-v1": {
+          "manifest_sha256": "2163cf466160e1ae597700649b7fa35c2cb64a3da5a322ee9ce8e6374e401c1a",
+          "normalized": {
+            "corpus_cer": 26.242,
+            "corpus_wer": 49.934,
+            "deletions": 441,
+            "empty_hypothesis_count": 27,
+            "insertions": 50,
+            "mean_utterance_cer": 31.219,
+            "mean_utterance_wer": 59.287,
+            "median_utterance_cer": 12.5,
+            "median_utterance_wer": 47.81,
+            "substitutions": 652,
+            "total_character_edits": 3708,
+            "total_reference_characters": 14130,
+            "total_reference_words": 2289,
+            "total_word_edits": 1143
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "7782c0d6343550464ab2ea9db21d1c0aaee96279bfcc660e15dacbf1b4578026",
+          "raw": {
+            "corpus_cer": 28.812,
+            "corpus_wer": 60.393,
+            "empty_hypothesis_count": 27,
+            "mean_utterance_cer": 34.054,
+            "mean_utterance_wer": 70.63,
+            "median_utterance_cer": 16.667,
+            "median_utterance_wer": 60,
+            "total_character_edits": 4185,
+            "total_reference_characters": 14525,
+            "total_reference_words": 2290,
+            "total_word_edits": 1383
+          },
+          "rows": 256
+        },
+        "fleurs-sl-si-test-full-v2": {
+          "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+          "normalized": {
+            "corpus_cer": 15.2,
+            "corpus_wer": 35.642,
+            "deletions": 1180,
+            "empty_hypothesis_count": 5,
+            "insertions": 394,
+            "mean_utterance_cer": 15.477,
+            "mean_utterance_wer": 36.609,
+            "median_utterance_cer": 9.484,
+            "median_utterance_wer": 31.579,
+            "substitutions": 4313,
+            "total_character_edits": 15759,
+            "total_reference_characters": 103679,
+            "total_reference_words": 16517,
+            "total_word_edits": 5887
+          },
+          "normalizer": "sl-asr-normalization-v1",
+          "ordered_content_sha256": "5f062f6a8afe441eca17ee9bdb5a88d93aaaabfdb92597dec2bac1e4d3af220f",
+          "raw": {
+            "corpus_cer": 18.084,
+            "corpus_wer": 47.14,
+            "empty_hypothesis_count": 5,
+            "mean_utterance_cer": 18.48,
+            "mean_utterance_wer": 48.433,
+            "median_utterance_cer": 12.926,
+            "median_utterance_wer": 44.444,
+            "total_character_edits": 18765,
+            "total_reference_characters": 103768,
+            "total_reference_words": 16468,
+            "total_word_edits": 7763
+          },
+          "rows": 834
+        }
+      },
+      "hardware": {
+        "capability": [
+          8,
+          0
+        ],
+        "cuda_visible_devices": "1",
+        "device_name": "NVIDIA A100-SXM4-80GB",
+        "logical_device": "cuda:0",
+        "physical_selector": "1",
+        "precision": "fp32",
+        "pytorch_cuda": "12.6",
+        "tf32": false,
+        "torch": "2.7.1+cu126",
+        "total_vram_mib": 81153,
+        "visible_device_count": 1
+      },
+      "nemo_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+      "nominal_ms": 560,
+      "peak_mib": 5393,
+      "repository_commit": "f167b92358eaee8c601434c00233dfae0fbeb660",
+      "rtf": 0.179509,
+      "target_lang": "sl",
+      "wall_seconds": 1655.564589
+    }
+  ]
+}
