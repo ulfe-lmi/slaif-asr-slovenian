@@ -31,7 +31,7 @@ FEATURES = (
 )
 LINES = 10
 ROLE = "synthetic_candidate"
-CORPUS = "sl-mistral-draft-v1"
+CORPUS = "sl-mistral-draft-v2"
 
 
 def plan(model: str):
@@ -49,9 +49,15 @@ def plan(model: str):
                 "vrstic, skupin in serij. Števila zapiši z besedami. Izpiši samo povedi, vsako "
                 "v svoji vrstici s končnim ločilom, brez oštevilčenja, narekovajev ali komentarja."
             )
-            seed = 5100 + i * len(REGISTERS) + j
+            prompt += (
+                " Vsaka poved naj se začne z drugo besedo. Spreminjaj tudi položaj odvisnikov "
+                "in glagolov. Pogojni odvisnik naj sledi glavnemu stavku. Pri prošnjah uporabi tudi "
+                "velelnik, pri vprašanjih različne vprašalnice. Izogibaj se ustaljenim frazam. "
+                "Izberi različne vidike teme in različne govorce."
+            )
+            seed = 5200 + i * len(REGISTERS) + j
             request = dict(model=model, messages=[dict(role="user", content=prompt)],
-                           max_tokens=4096 if seed < 5102 else 8192, seed=seed,
+                           max_tokens=8192, seed=seed,
                            temperature=0.75, reasoning_effort="low")
             yield domain, register, feature, low, high, request
 

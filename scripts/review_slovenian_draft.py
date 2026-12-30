@@ -51,4 +51,4 @@ def prepare(folder: Path) -> None:
 
 if __name__ == "__main__":
     os.umask(0o077)
-    prepare(REPO_ROOT / "runs/sl-mistral-draft-v1")
+    prepare(REPO_ROOT / "runs/sl-mistral-draft-v2")

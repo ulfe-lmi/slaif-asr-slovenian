@@ -58,3 +58,16 @@ Keep the first response unchanged, skip the second cell entirely and continue
 the remaining 22 cells once with an 8192-token response budget (previously
 4096). Keep the prompts, seeds and all quality thresholds unchanged. Record
 incomplete responses as missing cells. Do not retry or fill any shortfalls.
+
+## Independent follow-up after rejection of v1
+
+Freeze v1 as TEXT_REJECTED after 17 of 230 sentences shared a two-word
+opening. Test one fresh v2 pool under the identical 24-cell matrix, operator
+deployment, screening, quality config, protected indexes and review policy
+above. Request ten per cell with 8192 response tokens, seeds 5200–5223.
+Add explicit variation of first words, speech acts and clause positions.
+Give the generator no text examples or feedback from individual outputs.
+No v1 text, prompt completions or rows may enter the second pool as input.
+Do not combine pools or use one as a holdout. Record the full outcome even if
+v2 also fails. This changes seeds and prompts, so it cannot establish a
+causal effect. Both experiments stop at unapproved text.
