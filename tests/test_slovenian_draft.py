@@ -6,9 +6,32 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.generate_slovenian_draft import FEATURES, IncompleteResponse, NoRedirect, complete, generate, plan, screen
+from scripts.review_slovenian_draft import prepare, summarize
 
 
 class DraftTests(unittest.TestCase):
+    def test_summary_does_not_span_sentences_or_expose_tokens(self):
+        result = summarize([dict(spoken_text="Še čaj?"), dict(spoken_text="Še žlico!")])
+        self.assertEqual(result["distinct_word_forms"], 3)
+        self.assertEqual(result["distinct_bigrams"], 2)
+        self.assertEqual(result["rows_with_letter"], {"č": 1, "š": 2, "ž": 1})
+        self.assertNotIn("čaj", json.dumps(result, ensure_ascii=False))
+
+    def test_review_is_bound_to_checked_draft(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "pilot"
+            result = generate(folder, "fixture", lambda payload: "Kdaj bova skupaj popravila stol?")
+            report = {"input_partition_byte_hashes": {"synthetic_candidate": result["manifest_sha256"]},
+                      "final_text_status": "DRAFT", "checks": {"protected_indexes": "PASSED"}}
+            (folder / "validation.json").write_text(json.dumps(report))
+            prepare(folder)
+            self.assertTrue((folder / "review/linguistic-review-sheet.local.tsv").exists())
+            with self.assertRaises(FileExistsError):
+                prepare(folder)
+            (folder / "candidates.local.jsonl").write_text("")
+            with self.assertRaises(ValueError):
+                prepare(folder)
+
     def test_plan_is_balanced_and_reproducible(self):
         requests = list(plan("fixture"))
         self.assertEqual(requests, list(plan("fixture")))
