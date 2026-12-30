@@ -52,3 +52,13 @@ enter Git. Run focused CPU tests including refusal cases, a pinned GPU run,
 full unit discovery, tracked Python compilation, repository checks and
 git diff --check. Document any environment block, counts, hashes, durations
 by rate and preset, failures and limitations in the agent report.
+
+## Additional verification before delivery
+
+Before inspecting the production results, specify a descriptive duration
+comparison for every retained pair. Match the v4 clean view on candidate,
+source and utterance family, target hash and preset. Report frame-count
+ratios to that view and the count that strictly bracket it. Do not select,
+retry, exclude or approve anything based on this comparison. No audio from
+another partition and no ASR output enters this check. Verify the transferred
+WAVs independently and create a private listening sheet with blank decisions.
