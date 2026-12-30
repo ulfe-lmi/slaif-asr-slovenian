@@ -38,3 +38,12 @@ non-audio selection fields and the entire reference file to match the original.
 Preserve all original gate restrictions, including validation-only use.
 Never use this replay as canonical gate evidence or compare it to historical
 ARTUR-J numbers as if the inputs were identical.
+
+## Recovery amendment during the first two 320 ms runs
+
+The original manifest was recovered from read-only storage. Its entire
+pre-relocation digest matched, as did the reference file and 256 of 256 WAVs.
+Return to the original two-gate protocol for every model and context. Complete
+the in-flight diagnostic runs and keep them separate. Replay original ARTUR-J
+at 320 ms separately for base and MediaAtlas. Reuse their verified FLEURS
+measurements. All remaining invocations use both original gates.
