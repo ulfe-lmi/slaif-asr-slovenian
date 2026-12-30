@@ -1,0 +1,307 @@
+{
+  "work_order": "0051",
+  "human_review_complete": false,
+  "training_authorized": false,
+  "source": "Mistral 5 Nano",
+  "weight_revision": null,
+  "results": [
+    {
+      "corpus_id": "sl-mistral-draft-v1",
+      "repository_revision": "033e57187cdb4eb1d64cca2a4dc406c3c3710994",
+      "normalizer": "sl-asr-normalization-v1",
+      "validator_algorithm_version": "training-text-validator-v1",
+      "final_text_status": "TEXT_REJECTED",
+      "decision_reasons": [
+        "internal_ngram_concentration",
+        "missing_linguistic_review_file",
+        "prefix_concentration"
+      ],
+      "checks": {
+        "carrier_detection": "FAILED",
+        "cross_partition": "PASSED",
+        "fingerprints": "PASSED",
+        "fuzzy_similarity": "PASSED",
+        "linguistic_review": "REVIEW_REQUIRED",
+        "metadata_leakage": "PASSED",
+        "protected_indexes": "PASSED",
+        "record_schema": "PASSED",
+        "retired_hash_checks": "PASSED",
+        "template_family_discovery": "PASSED"
+      },
+      "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+      "fingerprint_unique_counts": {
+        "synthetic_candidate": {
+          "carrier_stripped": 230,
+          "entity_masked": 230,
+          "number_masked": 230,
+          "surface": 230
+        }
+      },
+      "protected_overlap_counts": {
+        "number_masked_overlaps": 0,
+        "surface_overlaps": 0
+      },
+      "linguistic_review": {
+        "outcome_counts": {
+          "MISSING": 230
+        },
+        "provided": 0,
+        "required": 230,
+        "unknown_candidate_reviews": 0
+      },
+      "fuzzy_review_pair_counts": {
+        "pairs_requiring_review": 0
+      },
+      "metadata_leakage_count": 0,
+      "cross_partition_overlap_counts": {},
+      "within_partition_overlap_counts": {
+        "carrier_stripped": 0,
+        "entity_masked": 0,
+        "number_masked": 0,
+        "surface": 0
+      },
+      "validation_sha256": "8ec8ab738d3af48a5b68b50399961e372f01b321e4212fff1bf759eba7d13ef7",
+      "generation": {
+        "accepted": 0,
+        "draft_shortfall": 8,
+        "generated": 230,
+        "manifest_sha256": "440901d2b9bbdbd1045423fc29320a76be7829f1afac25c9108943920290a312",
+        "missing_cells": 1,
+        "rejected": {},
+        "requested": 240,
+        "retained": 230,
+        "retries": 0
+      },
+      "retained_by_domain_and_register": {
+        "potovanje z javnim prevozom": [
+          10,
+          0,
+          10
+        ],
+        "popravila doma": [
+          10,
+          10,
+          10
+        ],
+        "delo na vrtu": [
+          10,
+          10,
+          10
+        ],
+        "učenje v šoli": [
+          10,
+          10,
+          10
+        ],
+        "kulturne prireditve": [
+          10,
+          10,
+          10
+        ],
+        "občinske storitve": [
+          10,
+          10,
+          10
+        ],
+        "priprava jedi": [
+          10,
+          10,
+          10
+        ],
+        "rekreacija v naravi": [
+          10,
+          10,
+          10
+        ]
+      },
+      "protected_reference_files": {
+        "fleurs-sl-si-test-full-v2": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+        "artur-j-public-gate-v1": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b"
+      },
+      "template_family_counts": {
+        "synthetic_candidate": {
+          "declared_family_count": 0,
+          "discovered_family_count": 230,
+          "largest_discovered_family_fraction_micros": 4347,
+          "largest_discovered_family_size": 1
+        }
+      },
+      "diversity": {
+        "rows": 230,
+        "word_tokens": 2822,
+        "distinct_word_forms": 1429,
+        "single_occurrence_forms": 1104,
+        "distinct_bigrams": 2383,
+        "distinct_two_word_openings": 175,
+        "max_opening_count": 17,
+        "length_words": {
+          "min": 4,
+          "median": 12,
+          "max": 21
+        },
+        "rows_with_letter": {
+          "č": 138,
+          "š": 114,
+          "ž": 64
+        }
+      },
+      "carrier_counts": [
+        {
+          "kind": "prefix",
+          "count": 17,
+          "fraction": 0.073913
+        },
+        {
+          "kind": "internal_ngram",
+          "count": 21,
+          "fraction": 0.091304
+        },
+        {
+          "kind": "internal_ngram",
+          "count": 12,
+          "fraction": 0.052174
+        }
+      ]
+    },
+    {
+      "corpus_id": "sl-mistral-draft-v2",
+      "repository_revision": "59a1f47c362ba7648c9548b74f1a07ab72e17325",
+      "normalizer": "sl-asr-normalization-v1",
+      "validator_algorithm_version": "training-text-validator-v1",
+      "final_text_status": "DRAFT",
+      "decision_reasons": [
+        "missing_linguistic_review_file"
+      ],
+      "checks": {
+        "carrier_detection": "PASSED",
+        "cross_partition": "PASSED",
+        "fingerprints": "PASSED",
+        "fuzzy_similarity": "PASSED",
+        "linguistic_review": "REVIEW_REQUIRED",
+        "metadata_leakage": "PASSED",
+        "protected_indexes": "PASSED",
+        "record_schema": "PASSED",
+        "retired_hash_checks": "PASSED",
+        "template_family_discovery": "PASSED"
+      },
+      "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+      "fingerprint_unique_counts": {
+        "synthetic_candidate": {
+          "carrier_stripped": 220,
+          "entity_masked": 220,
+          "number_masked": 220,
+          "surface": 220
+        }
+      },
+      "protected_overlap_counts": {
+        "number_masked_overlaps": 0,
+        "surface_overlaps": 0
+      },
+      "linguistic_review": {
+        "outcome_counts": {
+          "MISSING": 220
+        },
+        "provided": 0,
+        "required": 220,
+        "unknown_candidate_reviews": 0
+      },
+      "fuzzy_review_pair_counts": {
+        "pairs_requiring_review": 0
+      },
+      "metadata_leakage_count": 0,
+      "cross_partition_overlap_counts": {},
+      "within_partition_overlap_counts": {
+        "carrier_stripped": 0,
+        "entity_masked": 0,
+        "number_masked": 0,
+        "surface": 0
+      },
+      "validation_sha256": "28f80f88d74b40a87c901136b16ad5fe96ca43d8d45ed21d29e30e6d20419a9e",
+      "generation": {
+        "accepted": 0,
+        "draft_shortfall": 16,
+        "generated": 220,
+        "manifest_sha256": "a46b8cccd01f4bac425c55b510c76d9b711a41bd1ea08f301527e688e9544bb6",
+        "missing_cells": 2,
+        "rejected": {},
+        "requested": 240,
+        "retained": 220,
+        "retries": 0
+      },
+      "retained_by_domain_and_register": {
+        "potovanje z javnim prevozom": [
+          10,
+          10,
+          10
+        ],
+        "popravila doma": [
+          10,
+          10,
+          10
+        ],
+        "delo na vrtu": [
+          10,
+          10,
+          10
+        ],
+        "učenje v šoli": [
+          0,
+          10,
+          10
+        ],
+        "kulturne prireditve": [
+          10,
+          10,
+          10
+        ],
+        "občinske storitve": [
+          10,
+          10,
+          0
+        ],
+        "priprava jedi": [
+          10,
+          10,
+          10
+        ],
+        "rekreacija v naravi": [
+          10,
+          10,
+          10
+        ]
+      },
+      "protected_reference_files": {
+        "fleurs-sl-si-test-full-v2": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+        "artur-j-public-gate-v1": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b"
+      },
+      "template_family_counts": {
+        "synthetic_candidate": {
+          "declared_family_count": 0,
+          "discovered_family_count": 220,
+          "largest_discovered_family_fraction_micros": 4545,
+          "largest_discovered_family_size": 1
+        }
+      },
+      "diversity": {
+        "rows": 220,
+        "word_tokens": 2577,
+        "distinct_word_forms": 1313,
+        "single_occurrence_forms": 992,
+        "distinct_bigrams": 2196,
+        "distinct_two_word_openings": 196,
+        "max_opening_count": 7,
+        "length_words": {
+          "min": 4,
+          "median": 11,
+          "max": 21
+        },
+        "rows_with_letter": {
+          "č": 146,
+          "š": 93,
+          "ž": 80
+        }
+      },
+      "carrier_counts": []
+    }
+  ]
+}
