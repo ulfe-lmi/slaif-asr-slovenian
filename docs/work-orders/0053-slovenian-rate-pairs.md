@@ -62,3 +62,26 @@ ratios to that view and the count that strictly bracket it. Do not select,
 retry, exclude or approve anything based on this comparison. No audio from
 another partition and no ASR output enters this check. Verify the transferred
 WAVs independently and create a private listening sheet with blank decisions.
+
+## Operator amendment for concurrent synthesis
+
+The operator asked to use concurrent synthesizer instances on physical A100
+GPU 1. Preserve the running render at its committed revision. Once it
+finishes, benchmark 1, 2, 4 and 8 independent Supertonic instances in fresh
+processes, each with single-thread ORT sessions. Use the same 16 complete
+batches spaced across the length-ordered plan including its endpoints.
+Keep the original batch indices, seeds, rate and voice assignments. Measure
+end-to-end wall time including startup, writing both WAVs and screening.
+Report device utilization, memory, clips per second and native and final
+hash agreement against the original. No other GPU workloads during timing.
+Benchmark replicas never enter the candidate inventory.
+
+If a setting reproduces all sampled native and final files and dispositions,
+use the fastest such setting for a separate, complementary production pass.
+Swap M1–M4 with F1–F4 respectively within the original assignments. Use
+the same assignment order, global batch IDs, seed derivation, speeds and
+screening. This supplies the other preset series for each sentence without
+changing the text, linguistic counts or held-out voices. Prohibit collisions
+against both previous inventories. Record the second run separately and
+verify the delivered copy against its own receipt. Keep all restrictions
+above. No model training, exposure schedule or audio acceptance decision.
