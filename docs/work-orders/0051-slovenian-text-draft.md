@@ -1,0 +1,52 @@
+# Work Order 0051 — Slovenian text diversity pilot
+
+Can an independently prompted language model supply varied forms of everyday
+spoken Slovenian without recurring sentence frames? Authentic Slovenian gate
+text is protected. No rights-cleared authentic training input is supplied.
+Synthetic prompts let us explicitly request scarce constructions while keeping
+real recordings and references entirely local. No ASR model surface is involved.
+
+## Fixed design
+
+Use the operator's Mistral 5 Nano deployment through chat completions. The
+provider exposes a mutable alias, with no verified weight revision. Record the
+actual identifier, seeds, requests and output hashes locally. No reproducibility
+claim about resampling, redistribution rights or admission beyond DRAFT.
+Keep the six-line connectivity probe separate and discard it.
+
+Generate ten standalone sentences for each of eight domains and three speaking
+situations, targeting at least eight usable drafts per cell (192 from 240).
+Use travel, household repair, gardening, education, culture, local government,
+food and recreation. In each domain request short conversational questions
+or requests (4–11 words), spontaneous explanations (10–19) and prepared public
+speech (16–30). Rotate dual agreement, negation, spelled numbers, conditional
+clauses, case government and clitic placement. Labels describe requests only.
+One generator source, no examples, no external context, no retry or backfill.
+Assign IDs outside text. Preserve prompt families as conservative groups.
+
+Use a single synthetic_candidate partition. No holdout, training, calibration,
+controller, blind test, TTS, ASR scoring, adaptation or acoustic diversity.
+A future holdout needs an independent source and cross-family checks. No real
+speech or derivatives go to the generator. Check local reference hashes for
+both immutable gates using the official index builder and verified reference
+sets. No real-gate error feedback.
+
+## Checks and boundaries
+
+Reject malformed lines, markup, digits, metadata, length violations and duplicate
+surfaces before writing candidates. Apply scripts/validate_training_corpus.py
+and configs/data_quality/training_text_v1.json unchanged. Check surface, number
+and entity masking, carrier stripping, discovered families and all configured
+overlap checks. Zero protected collisions or leakage. Carrier and family
+concentration limits are 5% with the configured minimum counts. Review token
+Jaccard ≥ 0.72 or character Jaccard ≥ 0.8. Require independent human Slovenian
+review of every retained sentence for grammar, meaning, register, requested
+features, privacy and artificial repetition. Missing reviews block admission.
+Quarantine failed outputs and retire on contamination or unresolved provenance.
+Never lower thresholds for shortfall.
+
+Only code, tests, this protocol and privacy-safe aggregate draft evidence in Git.
+No acceptance certificate is issued here. Future TTS requires a new work order,
+rights review and TEXT_ACCEPTED. Scoring requires AUDIO_ACCEPTED and separate
+authorization. Training requires certification and TRAINING_ELIGIBLE. No claims
+of linguistic correctness, acoustic diversity, ASR gain or release suitability.
