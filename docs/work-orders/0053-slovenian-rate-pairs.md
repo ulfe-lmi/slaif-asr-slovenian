@@ -85,3 +85,10 @@ changing the text, linguistic counts or held-out voices. Prohibit collisions
 against both previous inventories. Record the second run separately and
 verify the delivered copy against its own receipt. Keep all restrictions
 above. No model training, exposure schedule or audio acceptance decision.
+
+Before starting the benchmark we observed single-instance memory grow
+from below 4 GiB through batch 440 to over 16 GiB near the end. Eight
+concurrent long batches could exhaust the device. Release the first pool
+after 440 batches and run the last 60 using the fastest equivalent tested
+setting up to two instances. Benchmark batches remain spaced across the
+whole plan, so only one worker gets the longest batch.

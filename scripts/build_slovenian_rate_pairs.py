@@ -254,7 +254,11 @@ def benchmark(batches, config, root, baseline, previous, quality):
     if not eligible:
         raise ValueError("No equivalent setting for the complementary pass")
     winner = max(eligible, key=lambda r: r["files_per_second"])
-    return dict(batch_indices=indices, results=results, instances=winner["instances"])
+    tail = [r for r in eligible if r["instances"] <= 2]
+    if not tail:
+        raise ValueError("No equivalent setting with sufficient long-batch memory headroom")
+    return dict(batch_indices=indices, results=results, instances=winner["instances"],
+                tail_start=440, tail_instances=max(tail, key=lambda r: r["files_per_second"])["instances"])
 
 
 def screen_pairs(plan, outputs, previous, quality):
@@ -365,7 +369,12 @@ def main():
     monitor = root / "gpu.local.csv"
     with GpuMonitor(monitor, physical_selector="1", interval_seconds=1):
         if concurrency:
-            outputs, providers = concurrent_render(batches, config, root, concurrency["instances"])
+            cut = concurrency["tail_start"]
+            outputs, providers = concurrent_render(batches[:cut], config, root, concurrency["instances"])
+            tail, other = concurrent_render(batches[cut:], config, root, concurrency["tail_instances"])
+            if providers != other:
+                raise ValueError("Inconsistent providers across batch sizes")
+            outputs.extend(tail)
         else:
             outputs, providers = render(batches, config, root)
     elapsed = time.monotonic() - started
