@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -10,9 +11,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 from scripts.build_slovenian_rate_pairs import CERTS, QUALITY, SPEEDS, assign_styles, problems, require_digest
-from slaif_asr.acoustic_quality import read_audio_stats
+from slaif_asr.acoustic_quality import distribution, read_audio_stats
 from slaif_asr.config import REPO_ROOT
-from slaif_asr.data_quality import atomic_write_jsonl, load_json, load_jsonl, sha256_file, sha256_text
+from slaif_asr.data_quality import atomic_write_json, atomic_write_jsonl, load_json, load_jsonl, sha256_file, sha256_text
 
 RECEIPT = REPO_ROOT / "docs/data-reports/0053-v4-rate-pairs.json"
 
@@ -38,7 +39,8 @@ def index_pairs(rows, plan):
         if (row["voice"] != style or rate not in SPEEDS or row["speed"] != SPEEDS[rate]
                 or row["partition_role"] != "selected_training" or row["source_type"] != "synthetic_tts"
                 or row["text"] != source["target_text"] or row["target_text_sha256"] != sha256_text(row["text"])
-                or any(row[k] != source[k] for k in ("source_id", "source_family_id", "utterance_family_id", "domain"))
+                or any(row[k] != source[k] for k in (
+                    "source_id", "source_family_id", "utterance_family_id", "domain", "generation"))
                 or row["audio_sha256"] in seen or rate in pair):
             raise ValueError("Unverified candidate or duplicate recording")
         seen.add(row["audio_sha256"])
@@ -47,6 +49,33 @@ def index_pairs(rows, plan):
                         for pair in pairs.values()):
         raise ValueError("Missing or inverted pair")
     return pairs
+
+
+def compare_clean(pairs, previous):
+    """Measure duration changes on the exact same synthetic training keys."""
+    ratios = {rate: [] for rate in SPEEDS}
+    bracketed = 0
+    seen = set()
+    for view in previous:
+        key = view["semantic_key"]
+        if view["view_type"] != "clean" or key not in pairs:
+            continue
+        pair = pairs[key]
+        slow, fast = pair["deliberate"], pair["brisk"]
+        if view["voice"] != "supertonic-" + slow["voice"]:
+            continue
+        if (key in seen or view["sample_rate"] != 16000 or view["frames"] <= 0
+                or any(view[k] != slow[k] for k in (
+                    "source_family_id", "utterance_family_id", "target_text_sha256"))):
+            raise ValueError("Invalid or ambiguous reference view")
+        seen.add(key)
+        bracketed += fast["frames"] < view["frames"] < slow["frames"]
+        for rate in SPEEDS:
+            ratios[rate].append(pair[rate]["frames"] / view["frames"])
+    if len(seen) != len(pairs):
+        raise ValueError("Missing prior clean view")
+    return {"matched": len(seen), "bracketed": bracketed,
+            "duration_ratio_to_clean": {rate: distribution(values) for rate, values in ratios.items()}}
 
 
 def review_order(pairs):
@@ -76,20 +105,25 @@ def write_review(path, pairs):
             writer.writerow([text, row["voice"], *(pair[r]["audio_filepath"] for r in SPEEDS), "", "", ""])
 
 
-def verify(bank: Path, source: Path):
+def verify(bank: Path, source: Path, prior: Path):
     bank = bank.resolve()
     receipt = load_json(RECEIPT)
     cert = load_json(CERTS / "sl-corpus-v4-gams-16000-text-v1.json")
     require_digest(source, cert["fixed_text_sha256"])
+    require_digest(prior, receipt["previous_views_sha256"])
     require_digest(QUALITY, receipt["quality_config_sha256"])
     policy = load_json(QUALITY)
     original = bank / "candidates.local.jsonl"
     require_digest(original, receipt["manifest_sha256"])
     rows = load_jsonl(original)
-    pairs = index_pairs(rows, assign_styles(load_jsonl(source)))
+    approved = load_jsonl(source)
+    pairs = index_pairs(rows, assign_styles(approved))
+    sources = {r["candidate_id"]: r for r in approved}
     if (receipt["smoke"] or len(rows) != receipt["retained"]
             or len(pairs) + receipt["excluded_pairs"] != 16000):
         raise ValueError("Invalid production counts")
+    with prior.open(encoding="utf-8") as stream:
+        comparison = compare_clean(pairs, map(json.loads, stream))
     tasks = []
     for row in rows:
         wav = bank / "audio" / row["rate"] / row["voice"] / (sha256_text(row["candidate_id"]) + ".wav")
@@ -100,12 +134,17 @@ def verify(bank: Path, source: Path):
         for row, path in zip(rows, workers.map(verify_file, tasks, chunksize=48), strict=True):
             row["audio_filepath"] = path
             del row["native_audio_filepath"]
+            row["text_license"] = sources[row["candidate_id"]]["license"]
+            row["view_id"] = "rate-pairs-v1-" + row["audio_sha256"]
+            row["tts_revision"] = receipt["assets"]["model_revision"]
+            row["training_authorized"] = False
     localized = bank / "verified.local.jsonl"
     review = bank / "listen.local.tsv"
     if localized.exists() or review.exists():
         raise FileExistsError("Preserve the previous review and verified manifest")
     write_review(review, pairs)
     atomic_write_jsonl(localized, rows)
+    atomic_write_json(bank / "comparison.json", comparison)
     print(f"Verified {len(rows)} recordings and {len(pairs)} text pairs, SHA256 {sha256_file(localized)}")
 
 
@@ -114,5 +153,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bank", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--prior", type=Path, required=True)
     args = parser.parse_args()
-    verify(args.bank, args.source)
+    verify(args.bank, args.source, args.prior)

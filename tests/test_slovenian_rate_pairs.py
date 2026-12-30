@@ -115,6 +115,19 @@ class RatePairTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify.verify_file((path, row, self.policy))
 
+    def test_comparison_requires_exactly_one_matching_clean_view(self):
+        rows, _ = pairs.screen_pairs(self.plan, self.outputs, set(), self.policy)
+        index = verify.index_pairs(rows, self.plan)
+        prior = dict(rows[0], frames=28000, view_type="clean", voice="supertonic-M1", semantic_key="fixture-0")
+        summary = verify.compare_clean(index, [dict(prior, view_type="augmented"), prior])
+        self.assertEqual(summary["bracketed"], 1)
+        self.assertEqual(summary["duration_ratio_to_clean"]["brisk"]["median"], round(24/28, 6))
+        self.assertEqual(verify.compare_clean(index, [dict(prior, frames=33000)])["bracketed"], 0)
+        for views in ([], [prior, prior], [dict(prior, voice="supertonic-M2")],
+                      [dict(prior, sample_rate=44100)], [dict(prior, target_text_sha256="changed")]):
+            with self.subTest(views=views), self.assertRaises(ValueError):
+                verify.compare_clean(index, views)
+
     def test_review_spreads_coverage_and_never_approves_or_overwrites(self):
         rows, _ = pairs.screen_pairs(self.plan, self.outputs, set(), self.policy)
         index = {str(i): {r["rate"]: dict(r, voice=voice, text="=formula") for r in rows}
