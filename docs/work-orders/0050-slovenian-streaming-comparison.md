@@ -47,3 +47,17 @@ Return to the original two-gate protocol for every model and context. Complete
 the in-flight diagnostic runs and keep them separate. Replay original ARTUR-J
 at 320 ms separately for base and MediaAtlas. Reuse their verified FLEURS
 measurements. All remaining invocations use both original gates.
+
+## Paired synthetic diagnostic after the real replays
+
+Measure sensitivity to rendering on the recovered, independently reviewed
+corpus-v2 synthetic holdout. Only reuse the existing AUDIO_ACCEPTED Piper
+manifest and Supertonic 3 holdout manifest. Verify the approved digests,
+all WAVs, the same 96 text identities and references for each of Piper,
+Supertonic F5 and M5. Run the fixed candidate models at 320 ms once per
+available checkpoint, under the same runtime and scoring rules as above.
+Report each style separately, count texts once, and never interpret the
+288 files as independent utterances or evidence of real-speech improvement.
+No new synthesis, no resolver for real references in synthetic mode, no
+holdout steering or selection, no training and no acceptance decision.
+Require negative tests for identity and partition violations and a GPU replay.
