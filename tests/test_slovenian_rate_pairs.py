@@ -38,6 +38,35 @@ class RatePairTests(unittest.TestCase):
         self.assertEqual(pairs.assign_styles(rows[::-1]), planned)
         self.assertEqual(pairs.Counter(v for _, v in planned), {v: 50 for v in pairs.st.TRAINING_STYLES})
 
+    def test_complement_preserves_text_balance_and_changes_every_voice(self):
+        plan = pairs.assign_styles([example(i) for i in range(400)])
+        other = pairs.complementary(plan)
+        self.assertEqual(pairs.complementary(other), plan)
+        self.assertTrue(all(a == b and v != w for (a, v), (b, w) in zip(plan, other, strict=True)))
+        self.assertEqual(pairs.Counter(v for _, v in other), {v: 50 for v in pairs.st.TRAINING_STYLES})
+
+    def test_worker_count_preserves_all_batches_and_indices(self):
+        batches = pairs.numbered_batches(list(range(16000)))
+        for count in (1, 2, 4, 8):
+            shards = pairs.split_batches(batches, count)
+            self.assertEqual(len(shards), count)
+            self.assertEqual(sorted(batch for shard in shards for batch in shard), batches)
+        with self.assertRaises(ValueError):
+            pairs.split_batches(batches, 16)
+        with self.assertRaises(ValueError):
+            pairs.numbered_batches(list(range(31)))
+
+    def test_benchmark_checks_both_hashes_seed_and_membership(self):
+        rows = [dict(r, native_audio_sha256="native", batch=1, batch_sha256="batch", seed=5)
+                for r in self.outputs]
+        self.assertFalse(any(pairs.compare_outputs(rows[::-1], rows).values()))
+        for field in ("native_audio_sha256", "audio_sha256"):
+            altered = [{**rows[0], field: "other"}, rows[1]]
+            self.assertEqual(pairs.compare_outputs(altered, rows)[field + "_mismatches"], 1)
+        for altered in ([rows[0]], [rows[1], rows[1]], [dict(rows[0], seed=2), rows[1]]):
+            with self.assertRaises(ValueError):
+                pairs.compare_outputs(altered, rows)
+
     def test_unbalanced_or_nontraining_inputs_fail_closed(self):
         rows = [example(i) for i in range(8)]
         for changes in (dict(partition_role="synthetic_holdout"), dict(target_text="Changed"),

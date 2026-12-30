@@ -10,7 +10,9 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from scripts.build_slovenian_rate_pairs import CERTS, QUALITY, SPEEDS, assign_styles, problems, require_digest
+from scripts.build_slovenian_rate_pairs import (
+    CERTS, QUALITY, SPEEDS, assign_styles, complementary, problems, require_digest,
+)
 from slaif_asr.acoustic_quality import distribution, read_audio_stats
 from slaif_asr.config import REPO_ROOT
 from slaif_asr.data_quality import atomic_write_json, atomic_write_jsonl, load_json, load_jsonl, sha256_file, sha256_text
@@ -105,9 +107,12 @@ def write_review(path, pairs):
             writer.writerow([text, row["voice"], *(pair[r]["audio_filepath"] for r in SPEEDS), "", "", ""])
 
 
-def verify(bank: Path, source: Path, prior: Path):
+def verify(bank: Path, source: Path, prior: Path, complement: bool = False):
     bank = bank.resolve()
     receipt = load_json(RECEIPT)
+    if complement:
+        receipt = load_json(RECEIPT.with_name("0053-v4-rate-pairs-complement.json"))
+        require_digest(RECEIPT, receipt["first_summary_sha256"])
     cert = load_json(CERTS / "sl-corpus-v4-gams-16000-text-v1.json")
     require_digest(source, cert["fixed_text_sha256"])
     require_digest(prior, receipt["previous_views_sha256"])
@@ -117,7 +122,8 @@ def verify(bank: Path, source: Path, prior: Path):
     require_digest(original, receipt["manifest_sha256"])
     rows = load_jsonl(original)
     approved = load_jsonl(source)
-    pairs = index_pairs(rows, assign_styles(approved))
+    plan = assign_styles(approved)
+    pairs = index_pairs(rows, complementary(plan) if complement else plan)
     sources = {r["candidate_id"]: r for r in approved}
     if (receipt["smoke"] or len(rows) != receipt["retained"]
             or len(pairs) + receipt["excluded_pairs"] != 16000):
@@ -154,5 +160,6 @@ if __name__ == "__main__":
     parser.add_argument("--bank", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--prior", type=Path, required=True)
+    parser.add_argument("--complement", action="store_true")
     args = parser.parse_args()
-    verify(args.bank, args.source, args.prior)
+    verify(args.bank, args.source, args.prior, args.complement)

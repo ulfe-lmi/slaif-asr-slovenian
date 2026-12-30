@@ -135,12 +135,15 @@ def save_wave(native: Path, final: Path, samples) -> dict:
                 duration=round(stats.duration_seconds, 6), **asdict(stats))
 
 
-def render(plan, config, assets, root: Path):
+def render(batches, config, root: Path, instances=0):
     import numpy as np
     from supertonic import TTS
 
+    st.assert_supertonic_runtime_environment(config)
     st.configure_supertonic_onnx_providers(config)
-    tts = TTS(model=config["model"]["name"], model_dir=str(st.model_dir(config)), auto_download=False)
+    threads = {"intra_op_num_threads": 1, "inter_op_num_threads": 1} if instances else {}
+    tts = TTS(model=config["model"]["name"], model_dir=str(st.model_dir(config)),
+              auto_download=False, **threads)
     providers = st.supertonic_session_provider_summary(tts, config)
     if tts.sample_rate != 44100:
         raise ValueError("Unexpected native rate")
@@ -148,9 +151,9 @@ def render(plan, config, assets, root: Path):
     pending = deque()
     completed = []
     start = time.monotonic()
-    with ProcessPoolExecutor(max_workers=8, mp_context=multiprocessing.get_context("spawn")) as workers:
-        for index, offset in enumerate(range(0, len(plan), BATCH)):
-            batch = plan[offset:offset + BATCH]
+    with ProcessPoolExecutor(max_workers=8 // (instances or 1),
+                             mp_context=multiprocessing.get_context("spawn")) as workers:
+        for pos, (index, batch) in enumerate(batches):
             texts = [row["target_text"] for row, _ in batch]
             style = st._style_batch(styles, [s for _, s in batch])
             identity = canonical_json_sha256([(r["candidate_id"], s) for r, s in batch])
@@ -170,12 +173,89 @@ def render(plan, config, assets, root: Path):
                                 speed=speed, batch=index, seed=seed, batch_sha256=identity,
                                 target_text_sha256=sha256_text(texts[i]))
                     pending.append((meta, future))
-            while len(pending) > 256 or (pending and offset + BATCH >= len(plan)):
+            while len(pending) > 256 or (pending and pos + 1 == len(batches)):
                 meta, future = pending.popleft()
                 completed.append({**meta, **future.result()})
-            if index % 10 == 0:
-                print(f"Rendered {2 * (offset + len(batch))} files in {time.monotonic()-start:.1f}s", flush=True)
+            if pos % 10 == 0:
+                print(f"Worker {os.getpid()} batch {pos+1}/{len(batches)} in {time.monotonic()-start:.1f}s", flush=True)
     return completed, providers
+
+
+def complementary(plan):
+    return [(row, ("F" if style[0] == "M" else "M") + style[1:]) for row, style in plan]
+
+
+def numbered_batches(plan):
+    if not plan or len(plan) % BATCH:
+        raise ValueError("Unexpected partial batch")
+    return list(enumerate(plan[i:i + BATCH] for i in range(0, len(plan), BATCH)))
+
+
+def split_batches(batches, instances):
+    if instances not in (1, 2, 4, 8) or len(batches) < instances:
+        raise ValueError("Invalid synthesizer count")
+    return [batches[i::instances] for i in range(instances)]
+
+
+def concurrent_render(batches, config, root, instances):
+    # Spawn fresh CUDA contexts. Every child inherits the single-device mask
+    # verified against the physical UUID by check_gpu before launching.
+    shards = split_batches(batches, instances)
+    with ProcessPoolExecutor(max_workers=instances, mp_context=multiprocessing.get_context("spawn")) as pool:
+        jobs = [pool.submit(render, shard, config, root, instances) for shard in shards]
+        results = [job.result() for job in jobs]
+    providers = results[0][1]
+    if any(p != providers for _, p in results):
+        raise ValueError("Inconsistent worker providers")
+    outputs = [row for rows, _ in results for row in rows]
+    return sorted(outputs, key=lambda row: row["batch"]), providers
+
+
+def compare_outputs(outputs, baseline):
+    def key(row):
+        return row["candidate_id"], row["rate"]
+
+    expected = {key(row): row for row in baseline}
+    if (len(outputs) != len(baseline) or len(expected) != len(baseline)
+            or set(expected) != {key(row) for row in outputs}):
+        raise ValueError("Different benchmark membership")
+    for row in outputs:
+        for field in ("voice", "speed", "seed", "batch", "batch_sha256", "target_text_sha256"):
+            if row[field] != expected[key(row)][field]:
+                raise ValueError("Inconsistent benchmark assignment")
+    return {f"{k}_mismatches": sum(row[k] != expected[key(row)][k] for row in outputs)
+            for k in ("native_audio_sha256", "audio_sha256")}
+
+
+def benchmark(batches, config, root, baseline, previous, quality):
+    indices = [round(i * (len(batches) - 1) / 15) for i in range(16)]
+    subset = [batches[i] for i in indices]
+    plan = [pair for _, batch in subset for pair in batch]
+    reference = [r for r in baseline if r["batch"] in indices]
+    _, exclusions = screen_pairs(plan, reference, previous, quality)
+    results = []
+    for count in (1, 2, 4, 8):
+        target = root / f"benchmark-{count}"
+        monitor = target / "gpu.local.csv"
+        started = time.monotonic()
+        with GpuMonitor(monitor, physical_selector="1", interval_seconds=0.25):
+            outputs, _ = concurrent_render(subset, config, target, count)
+            _, excluded = screen_pairs(plan, outputs, previous, quality)
+        elapsed = time.monotonic() - started
+        comparison = compare_outputs(outputs, reference)
+        result = dict(instances=count, files=len(outputs), wall_seconds=round(elapsed, 3),
+                      files_per_second=round(len(outputs) / elapsed, 4),
+                      monitor=monitor_summary(monitor), **comparison,
+                      equivalent=excluded == exclusions and not any(comparison.values()))
+        atomic_write_json(target / "timing.json", result)
+        results.append(result)
+        print(json.dumps(result), flush=True)
+    eligible = [r for r in results if r["equivalent"]]
+    if not eligible:
+        raise ValueError("No equivalent setting for the complementary pass")
+    winner = max(eligible, key=lambda r: r["files_per_second"])
+    return dict(batch_indices=indices, results=results, instances=winner["instances"])
+
 
 def screen_pairs(plan, outputs, previous, quality):
     from slaif_asr.acoustic_quality import AudioStats
@@ -235,7 +315,10 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu-python", type=Path, required=True, help="Python in the pinned ASR environment")
-    parser.add_argument("--smoke", action="store_true", help="Separate 32-pair runtime check")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--smoke", action="store_true", help="Separate 32-pair runtime check")
+    mode.add_argument("--parallel-from", metavar="SHA256",
+                      help="First pass summary digest for concurrency test and complementary run")
     args = parser.parse_args()
     os.umask(0o077)
     config = st.load_supertonic_config()
@@ -258,13 +341,33 @@ def main():
     root = OUTPUT.with_name(OUTPUT.name + "-smoke") if args.smoke else OUTPUT
     if args.smoke:
         plan = plan[::500]
+    if args.parallel_from:
+        root = OUTPUT.with_name(OUTPUT.name + "-complement")
+        require_digest(OUTPUT / "summary.json", args.parallel_from)
+        first = load_json(OUTPUT / "summary.json")
+        if (first["smoke"] or first["rendered"] != len(plan) * 2
+                or first["approved_text_sha256"] != text["fixed_text_sha256"]
+                or first["quality_config_sha256"] != sha256_file(QUALITY)
+                or first["assets"] != assets or first["versions"] != versions):
+            raise ValueError("Invalid first production run")
+        require_digest(OUTPUT / "renders.local.jsonl", first["renders_sha256"])
+        baseline = load_jsonl(OUTPUT / "renders.local.jsonl")
     hardware = check_gpu(args.gpu_python)
     quality = load_json(QUALITY)
     root.mkdir(mode=0o700, exist_ok=False)
+    concurrency = None
+    if args.parallel_from:
+        concurrency = benchmark(numbered_batches(plan), config, root, baseline, previous, quality)
+        previous.update(row["audio_sha256"] for row in baseline)
+        plan = complementary(plan)
+    batches = numbered_batches(plan)
     started = time.monotonic()
     monitor = root / "gpu.local.csv"
     with GpuMonitor(monitor, physical_selector="1", interval_seconds=1):
-        outputs, providers = render(plan, config, assets, root)
+        if concurrency:
+            outputs, providers = concurrent_render(batches, config, root, concurrency["instances"])
+        else:
+            outputs, providers = render(batches, config, root)
     elapsed = time.monotonic() - started
     atomic_write_jsonl(root / "renders.local.jsonl", outputs)
     accepted, excluded = screen_pairs(plan, outputs, previous, quality)
@@ -294,6 +397,8 @@ def main():
         "conversion": [converter, "SOX_OPTS=-R", "44100 Hz PCM16 to 16000 Hz mono PCM16"],
         "pronunciation_review": "NOT_RUN",
     }
+    if concurrency:
+        result.update(first_summary_sha256=args.parallel_from, concurrency=concurrency)
     st.assert_public_payload_safe(result)
     atomic_write_json(root / "summary.json", result)
     print(f"Retained {len(accepted)} views, excluded {len(excluded)} pairs")
