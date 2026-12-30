@@ -1,0 +1,29 @@
+# Work Order 0050 — Slovenian streaming inference comparison
+
+Evaluation only under ADRs 0002, 0007 and 0008 and the data and evaluation policies.
+Compare the original NVIDIA Nemotron 3.5 ASR Streaming 0.6B, the fixed synthetic
+SLAIF Experiment 0031 round 5 challenger from PR #54 if recoverable, MediaAtlas
+Slovenian v3 and NVIDIA Labs Unified 0.6B. Preserve the existing base and tokenizer.
+No training, controller-dev access, gate-based tuning, promotion or publication.
+
+## Fixed protocol
+
+Use only physical A100 GPU 1, CUDA_DEVICE_ORDER=PCI_BUS_ID, CUDA_VISIBLE_DEVICES=1,
+logical cuda:0, FP32, TF32 disabled, batch 1, no duration reordering. Use the
+pinned models and contexts in configs/evaluation/streaming_comparison_v1.json.
+Compare 320 ms first, then 160, 560 and 1120 ms. Cache-aware arms use sl-SI.
+Unified uses sl and NeMo Speech 3.1.0 buffered stateful RNNT inference, with
+left, chunk and right durations in seconds. Its language prompt requires the
+newer script. Use separate environments for the two Apache-2.0 NeMo revisions.
+Report nominal latency separately from measured file throughput. A file replay
+does not measure live token emission or microphone latency.
+
+Verify the full ordered FLEURS-v2 and ARTUR-J gates independently against
+committed sample IDs, reference hashes, durations and WAV hashes, including after
+relocation. Preserve actual local manifest digests. Only aggregate metrics may
+leave the execution workspace. Treat MediaAtlas ARTUR-J overlap as unknown.
+For each available arm report raw and sl-asr-normalization-v1 corpus WER/CER,
+word edit counts, empties, elapsed time, real-time factor and sampled GPU peak.
+Missing inputs are blocked, never replace a missing checkpoint with another round.
+Check the runner with CPU unit tests, repository hygiene, compile, git diff --check
+and a real GPU run. Log exact commands, revisions, availability and limitations.

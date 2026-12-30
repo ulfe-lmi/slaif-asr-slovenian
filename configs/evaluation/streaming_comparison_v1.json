@@ -1,0 +1,80 @@
+{
+  "models": {
+    "base": {
+      "repository": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "revision": "3fc30f3e2ae5d78d462441f3ce89dda694f89bd7",
+      "filename": "nemotron-3.5-asr-streaming-0.6b.nemo",
+      "sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+    },
+    "mediaatlas": {
+      "repository": "texdata/nemotron-3.5-asr-streaming-slovenian",
+      "revision": "f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e",
+      "filename": "nemotron_sl.nemo",
+      "sha256": "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+    },
+    "unified": {
+      "repository": "nvidia/nemotron-labs-unified-asr-0.6b",
+      "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+      "filename": "nemotron-labs-unified-asr-0.6b.nemo",
+      "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936"
+    },
+    "slaif0031": {
+      "repository": "ulfe-lmi/slaif-asr-slovenian",
+      "revision": "b7926bb2a70f032b25989bce172ad31425a56636",
+      "filename": "surface08-0031-round05.nemo",
+      "sha256": "106b114d4f975b939b34027aa403810db81ca777d1f0568ba039da0744dae46a"
+    }
+  },
+  "cache_revision": "8044a3924bfcfe8ef71d792bb73bf274fe853575",
+  "unified_revision": "3832e7dfe6b62c527d13e04453658a499521f58e",
+  "gates": [
+    "fleurs-sl-si-test-full-v2",
+    "artur-j-public-gate-v1"
+  ],
+  "latencies_ms": {
+    "160": {
+      "cache": [
+        56,
+        1
+      ],
+      "buffered_seconds": [
+        5.6,
+        0.08,
+        0.08
+      ]
+    },
+    "320": {
+      "cache": [
+        56,
+        3
+      ],
+      "buffered_seconds": [
+        5.6,
+        0.08,
+        0.24
+      ]
+    },
+    "560": {
+      "cache": [
+        56,
+        6
+      ],
+      "buffered_seconds": [
+        5.6,
+        0.16,
+        0.4
+      ]
+    },
+    "1120": {
+      "cache": [
+        56,
+        13
+      ],
+      "buffered_seconds": [
+        5.6,
+        0.56,
+        0.56
+      ]
+    }
+  }
+}
