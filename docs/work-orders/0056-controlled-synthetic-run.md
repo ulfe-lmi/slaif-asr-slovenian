@@ -36,16 +36,21 @@ storage. The accepted parent remains `none`.
   exposures per round (one per supplement text). Select the first 792 of
   the 794 approved originals by ascending SHA-256 of UTF-8
   `wo55:<candidate_id>`. Require each selected original in all eight voices
-  with four per wave. Require separate manifests and admission evidence for
+  with F1–F4 in wave 1 and M1–M4 in wave 2, 792 per preset. Require separate manifests and admission evidence for
   the supplement, internal TTS and ASR training rights as confirmed by the
   human lead, and joint text, family, protected-overlap and audio admission.
   Lock exactly one plan in the committed WO0056 admission certificate:
   128,000 exposures and 16,000 steps for v5 only, or 134,336 exposures and
   16,792 steps with the supplement. A failed or unavailable supplement can
-  be excluded only before that certificate is issued. Keep only the final checkpoint. Failed or
-  interrupted training requires a fresh run from the untouched base.
-- Shuffle wave membership deterministically using seed 1234. For each round,
-  sort locally each mixed round by duration after membership is fixed, form similar-length
+  be excluded only before that certificate is issued. Keep only the final checkpoint.
+  An interrupted run may resume only from the latest complete private
+  recovery state under the same run lock, with the same model, optimizer,
+  scheduler state (none), RNG state and OTF exposure cursor. Keep one rolling
+  two-slot recovery record at round boundaries. Neither slot is an evaluation
+  candidate. Remove recovery snapshots after verifying the final checkpoint.
+  A restart from the base as a new run is outside this authorization.
+- Shuffle wave membership deterministically using seed 1234. Sort each mixed
+  round by duration after membership is fixed and form similar-length
   groups of eight, shuffle groups and shuffle within groups. Use the standard
   transcript-preserving eleven-profile OTF path from PR #54 at
   `a7597b683530bdf0307756610730aafd79d0e479`. Each exposure has a fixed
@@ -70,11 +75,18 @@ before step one.
 
 Use physical A100 GPU 1 only, PCI bus ordering, logical CUDA device 0, the
 isolated Python 3.12 environment, PyTorch 2.7.1+cu126, pinned NeMo and CUDA
-12.6 nvcc build 12.6.85. Verify compiler version and runtime identities.
+12.6 nvcc build 12.6.85. Verify compiler version and runtime identities. The isolated runtime copies
+the calibrated WO0050 Python environment, uses its existing package versions,
+and adds only the separate CUDA 12.6 compiler prefix. The runner checks the
+training and evaluation package pins. CPU compilation proves the compiler
+can target SM80. The GPU probe verifies the actual installed RNNT kernel.
 The readiness probe restores the verified base and exercises forward and
-backward on dummy waveforms and token IDs, with a predeclared length envelope,
+backward on dummy waveforms and token IDs, with at most 20 seconds of audio and 128 target tokens per item,
 finite loss and gradient checks, and peak device memory. It reads no dataset,
-takes no optimizer step and writes no checkpoint. Check sdist/wheel and CUDA
+takes no optimizer step. It exercises the pinned OTF worker on a generated
+dummy waveform, the actual batch assembly, a separate worst-case dummy
+tensor batch, and save/restore into a fresh base instance. The dummy recovery
+file is discarded after the probe. Check sdist/wheel and CUDA
 package identities locally. NeMo is Apache-2.0, PyTorch uses a BSD-style license,
 and CUDA components remain under the [NVIDIA CUDA terms](https://docs.nvidia.com/cuda/eula/index.html).
 The external environment and all licensed binaries stay outside Git.
@@ -110,7 +122,23 @@ and cache-aware evaluator as the final replay. Rank normalized WER and flag
 normalized empties for listening. The baseline's own recognition errors can
 also cause mismatches. Produce an anonymous private listening index with audio
 links and no text in console logs. The audit never selects, replaces or
-drops training rows. The human lead reviews the audit and records a separate
-committed privacy-safe WO0056 admission certificate binding the exact WO0055
-certificate, data identities, audit results and pronunciation/fidelity decision
-to authorization for this diagnostic. Keep training eligibility false.
+drops training rows. The named delegated reviewer authorized by the human lead may decide fidelity
+and approve WO0056 training in a separate committed privacy-safe admission
+certificate. Record the reviewer type, method, and decision provenance. Claim
+listening only if it actually occurred and identify who or what did it. Bind
+the exact private WO0055 certificate digest, data identities, audit receipt,
+exposure plan hash and counts, and pronunciation/fidelity decision to this
+one diagnostic. Keep training eligibility false. The private-to-public bridge is the
+SHA-256 of each exact private certificate and validation receipt in the
+committed WO0056 admission certificate. For the supplement, bind the combined
+64,792-training-row and 96-holdout-row validation report and reject any
+native or final waveform digest shared across the two training manifests.
+Raw certificates that
+contain hardware identifiers and private outputs remain local. Git evidence
+may contain aggregate metrics and hashes.
+
+During training, the shared live reporter emits step 1 and every 50 optimizer
+steps with loss, exposures per second, allocated and reserved VRAM, and OTF
+ready rate. The final integrity receipt requires a parameter change in each
+of the four authorized groups and a stable tokenizer hash from serialized
+SentencePiece bytes independent of restore-time paths.
