@@ -29,6 +29,15 @@ from slaif_asr.data_quality import (
 PRIOR_REV = "55d9d27469a126cb7a64e1691ab51b77ccc46d96"
 CORPUS = "sl-mistral-growth-v1"
 PROMPT_REV = "wo0057-sl-growth-prompt-v1"
+SCALE_PROMPT_REV = "wo0057-sl-growth-prompt-v2"
+SCALE_SUFFIX = (
+    " Dopolnilo: Prednost imajo neposredne, samostojne povedi brez obveznih pojasnjevalnih "
+    "dostavkov, vzročnih zaključkov ali časovnih prehodov. Izmed desetih povedi največ dve "
+    "skupaj smeta vsebovati ker, zato ali medtem ko. Menjaj stavčne zgradbe in uporabi "
+    "naravne glagolske čase. V pogovornih povedih govori kot udeleženec v konkretnem položaju "
+    "in se izogibaj splošnim predlogom v slogu pomočnika. Pred izpisom tiho preveri sklone, "
+    "ujemanje in smiselnost logičnih povezav."
+)
 MODEL_LABEL = "Mistral 5 Nano"
 PILOT_CALLS = 32
 LINES = 10
@@ -204,10 +213,13 @@ def persist_receipt(path: Path, record: dict) -> None:
 
 def run_call(folder: Path, cell: dict, model: str, send, screen) -> dict:
     receipt = folder / f"{cell['call_id']}.json"
+    revision = cell.get("prompt_revision", PROMPT_REV)
     payload = dict(model=model, messages=[dict(role="user", content=cell["prompt"])],
                    max_tokens=10240, seed=cell["seed"], temperature=0.75, reasoning_effort="low")
     body = json.dumps(payload).encode()
     common = {"request_sha256": digest(body), "call_id": cell["call_id"]}
+    if revision != PROMPT_REV:
+        common["prompt_revision"] = revision
     persist_receipt(receipt, {**common, "status": "in_flight"})
     started = time.monotonic()
     result = send(body)
@@ -254,7 +266,7 @@ def export(root: Path, pilot: list[dict], config: dict, *, allow_snapshot: bool,
                        source_id=uid, source_family_id=cell["call_id"], utterance_family_id=uid,
                        template_family_id=None, domain=cell["domain"], phenomena=[], entities=[],
                        license="unverified-local-review-only",
-                       generation=dict(model=MODEL_LABEL, revision=None, seed=cell["seed"], prompt_revision=PROMPT_REV,
+                       generation=dict(model=MODEL_LABEL, revision=None, seed=cell["seed"], prompt_revision=receipt.get("prompt_revision", PROMPT_REV),
                                        request_sha256=receipt["request_sha256"], output_sha256=receipt["output_sha256"],
                                        register=cell["register"], situation=cell["situation"], labels_provisional=True))
             validate_text_record(row, expected_role="synthetic_candidate", config=config)
@@ -316,6 +328,8 @@ def verify_scale_approval(path: Path, root: Path) -> None:
     approval = json.loads(content)
     expected = {"work_order": "0057", "decision": "AUTHORIZE_SCALE", "total_call_limit": 1024,
                 "plan_sha256": sha256_file(root / "plan.local.json"),
+                "additional_call_limit": 992, "prompt_revision": SCALE_PROMPT_REV,
+                "suffix_sha256": digest(SCALE_SUFFIX.encode()),
                 "pilot_snapshot_sha256": sha256_file(root / "pilot-snapshot/snapshot.json")}
     if any(approval.get(key) != value for key, value in expected.items()) or not approval.get("decision_provenance"):
         raise Blocked("missing_bound_strategic_scale_authorization")
@@ -356,6 +370,10 @@ def scale_workers(receipts: list[dict], cap: int) -> int:
 
 def scale(root, matrix, model, send, screen, config, max_workers):
     ordered = scale_order(matrix)
+    ordered[PILOT_CALLS:] = [
+        {**cell, "prompt": cell["prompt"] + SCALE_SUFFIX, "prompt_revision": SCALE_PROMPT_REV}
+        for cell in ordered[PILOT_CALLS:]
+    ]
     workers = min(4, max_workers)
     previous = root / "pilot-snapshot"
     start = PILOT_CALLS
@@ -371,6 +389,8 @@ def scale(root, matrix, model, send, screen, config, max_workers):
             if not run_batch(root, batch, model, send, screen, workers):
                 raise Blocked("scale_request_failed")
         receipts = [load_json(root / "calls" / f"{cell['call_id']}.json") for cell in batch]
+        if any(receipt.get("prompt_revision") != SCALE_PROMPT_REV for receipt in receipts):
+            raise Blocked("scale_receipt_prompt_revision_mismatch")
         if any(receipt["status"] not in {"complete", "incomplete", "in_flight"} for receipt in receipts):
             raise Blocked("scale_request_failed")
         if end == first_scale_window:

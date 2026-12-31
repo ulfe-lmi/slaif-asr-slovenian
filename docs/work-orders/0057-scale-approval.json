@@ -1,0 +1,11 @@
+{
+  "work_order": "0057",
+  "decision": "AUTHORIZE_SCALE",
+  "total_call_limit": 1024,
+  "additional_call_limit": 992,
+  "plan_sha256": "0ed8eda137f0dda737975cc25076451a5de56842fa65eb0a34f688004f82709a",
+  "pilot_snapshot_sha256": "52141f6dbb3abf888b3dd260e05128c76651551d763310a5ded6a3092c6fd2af",
+  "prompt_revision": "wo0057-sl-growth-prompt-v2",
+  "suffix_sha256": "d0ef01cccd07b3450735bc132c509a8fa7e2d772c032035ad02de2b2e4c6ee8b",
+  "decision_provenance": "2026-12-31 supervising reviewer approved the bounded prompt amendment and scale after pilot review under operator direction"
+}

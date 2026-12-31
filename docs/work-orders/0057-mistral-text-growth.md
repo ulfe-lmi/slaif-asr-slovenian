@@ -102,3 +102,17 @@ A rate-limit retry reduces concurrency to two at the next boundary and
 backoff applies immediately. An unresolved service error or timeout stops
 submission. Later checkpoint intervals apply the same latency and retry
 policy. Resumption submits only calls without a persisted receipt.
+
+## Reviewed scale amendment
+
+The supervising reviewer found 317 eligible pilot rows and authorized up to
+992 further calls under operator direction. The remaining requests append
+the exact UTF-8 suffix in the runner to their frozen base prompts. The
+committed scale decision binds the suffix digest, revision, original plan,
+and pilot snapshot. The suffix asks for direct conversational speech,
+limits the specified causal and contrast constructions to two sentences
+per response, and asks for varied syntax and a silent grammar and logic
+check. The provider receives only the amended prompt for its cell. The
+matrix, seeds, earlier requests, and pilot snapshot remain unchanged.
+WO0058 consumes the same schema and can group on
+`generation.prompt_revision`. The 4,096 target refers to reviewed rows.

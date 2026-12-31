@@ -45,7 +45,7 @@ class GrowthTests(unittest.TestCase):
             sent = []
 
             def send(body):
-                sent.append(json.loads(body)["seed"])
+                sent.append(json.loads(body))
                 return {"status": "complete", "attempts": 1,
                         "content": "Otroci zjutraj odprejo vrata svetle šolske knjižnice."}
 
@@ -59,6 +59,11 @@ class GrowthTests(unittest.TestCase):
                 self.assertEqual(growth.coordinate(folder, "fixture", send, lambda *_: None,
                                                    scale_approval=folder / "test-approval", **args), result)
                 self.assertEqual(len(sent), 1024)
+            base = {cell["seed"]: cell for cell in growth.cells()}
+            for request in sent:
+                cell = base[request["seed"]]
+                suffix = "" if cell["pilot"] else growth.SCALE_SUFFIX
+                self.assertEqual(request["messages"][0]["content"], cell["prompt"] + suffix)
             first = folder / "checkpoint-0128"
             pilot = folder / "pilot-snapshot"
             self.assertEqual(growth.load_json(first / "generation.aggregate.json")["previous_snapshot_sha256"],
