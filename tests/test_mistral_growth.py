@@ -20,6 +20,44 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(set(Counter(c["register"] for c in pilot).values()), {4})
         self.assertEqual(Counter((c["seed"] - 570001) % 4 for c in pilot), {k: 8 for k in range(4)})
 
+    def test_scale_order_keeps_pilot_and_balanced_blocks(self):
+        matrix = growth.cells()
+        ordered = growth.scale_order(matrix)
+        self.assertEqual(ordered[:32], [cell for cell in matrix if cell["pilot"]])
+        self.assertEqual({cell["seed"] for cell in ordered}, {cell["seed"] for cell in matrix})
+        for start in range(0, 1024, 32):
+            block = ordered[start:start + 32]
+            self.assertEqual(len({cell["domain"] for cell in block}), 32)
+            self.assertEqual(set(Counter(cell["register"] for cell in block).values()), {4})
+            self.assertEqual(set(Counter((cell["seed"] - 570001) % 4 for cell in block).values()), {8})
+
+    def test_scale_checkpoints_preserve_pilot_and_resume_without_calls(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            sent = []
+
+            def send(body):
+                sent.append(json.loads(body)["seed"])
+                return {"status": "complete", "attempts": 1,
+                        "content": "Otroci zjutraj odprejo vrata svetle šolske knjižnice."}
+
+            args = dict(workers=8, code_revision="fixture")
+            growth.coordinate(folder, "fixture", send, lambda *_: None, **args)
+            with patch.object(growth, "verify_scale_approval"):
+                result = growth.coordinate(folder, "fixture", send, lambda *_: None,
+                                           scale_approval=folder / "test-approval", **args)
+                self.assertEqual(result["requested"], 10240)
+                self.assertEqual(len(sent), 1024)
+                self.assertEqual(growth.coordinate(folder, "fixture", send, lambda *_: None,
+                                                   scale_approval=folder / "test-approval", **args), result)
+                self.assertEqual(len(sent), 1024)
+            first = folder / "checkpoint-0128"
+            pilot = folder / "pilot-snapshot"
+            self.assertEqual(growth.load_json(first / "generation.aggregate.json")["previous_snapshot_sha256"],
+                             growth.sha256_file(pilot / "snapshot.json"))
+            for snapshot in [pilot, *folder.glob("checkpoint-*")]:
+                snapshot.chmod(0o700)
+
     def test_snapshot_and_order_from_deterministic_receipts(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

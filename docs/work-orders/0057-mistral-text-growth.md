@@ -75,3 +75,27 @@ Run the focused planner, screening, resume, backoff and ordering tests.
 Verify Git whitespace, repository hygiene, ignored private output and the
 sanitized pilot receipt. Commit the protocol before any requests. Pause at
 the pilot boundary for strategic review.
+
+## Scale checkpoints
+
+Scale requires a separate committed decision bound to the exact pilot index
+and frozen plan hashes. The scale order is a deterministic permutation of
+the frozen matrix. It starts with the pilot and adds 32-call blocks with one
+call per domain, four per register, and eight per situation index. Within the
+full stream, the first occurrence of a screened surface form wins. A
+checkpoint manifest must preserve the previous manifest byte for byte as a
+prefix.
+
+At cumulative call counts 128, 256, and every subsequent multiple of 128 up
+to 1024, the runner publishes a write-once `checkpoint-NNNN/` using the
+pilot snapshot file contract. The aggregate also binds the previous snapshot
+index and the ordered private call receipt hashes. Readers use snapshot
+directories for WO0058 and verify their index before review. Live export
+files may be replaced as checkpoints advance.
+
+Scale starts with two workers. After a checkpoint it may double to four and
+then eight, bounded by the command's worker cap, only if every call in the
+preceding block returned a complete response on its first attempt within 30
+seconds. Retries, incomplete responses, ambiguous work, or slower calls
+return the next block to two workers. Transport backoff still applies during
+the block. Resumption submits only calls without a persisted receipt.

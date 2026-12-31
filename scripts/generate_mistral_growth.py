@@ -106,6 +106,18 @@ def cells() -> list[dict]:
     return result
 
 
+def scale_order(matrix: list[dict]) -> list[dict]:
+    # Each 32-call block covers every domain, with four calls per register
+    # and eight per situation index. Offset zero reproduces the pilot.
+    ordered = []
+    for offset in range(32):
+        for domain in range(32):
+            register = (domain + offset // 4) % 8
+            situation = (domain // 8 + domain % 8 + offset % 4) % 4
+            ordered.append(matrix[domain * 32 + register * 4 + situation])
+    return ordered
+
+
 def prior_generator(path: Path):
     content = subprocess.check_output(
         ["git", "-C", str(path), "show", f"{PRIOR_REV}:scripts/generate_slovenian_draft.py"],
@@ -196,7 +208,9 @@ def run_call(folder: Path, cell: dict, model: str, send, screen) -> dict:
     body = json.dumps(payload).encode()
     common = {"request_sha256": digest(body), "call_id": cell["call_id"]}
     persist_receipt(receipt, {**common, "status": "in_flight"})
+    started = time.monotonic()
     result = send(body)
+    result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     content = result.pop("content", None)
     if result["status"] == "complete":
         result.update(output_sha256=digest(content.encode()), generated=0, lines=[], rejected={})
@@ -215,7 +229,7 @@ def run_call(folder: Path, cell: dict, model: str, send, screen) -> dict:
     return result
 
 
-def export(root: Path, pilot: list[dict], config: dict, *, allow_snapshot: bool) -> dict:
+def export(root: Path, pilot: list[dict], config: dict, *, allow_snapshot: bool, checkpoint: str | None = None, previous: Path | None = None) -> dict:
     rows, seen, rejects, statuses = [], set(), Counter(), Counter()
     generated = retries = 0
     for cell in pilot:
@@ -253,13 +267,21 @@ def export(root: Path, pilot: list[dict], config: dict, *, allow_snapshot: bool)
                    rejected=dict(rejects), plan_sha256=sha256_file(root / "plan.local.json"),
                    manifest_sha256=sha256_file(manifest))
     atomic_write_json(aggregate, summary)
+    if checkpoint is not None:
+        if not manifest.read_bytes().startswith((previous / manifest.name).read_bytes()):
+            raise Blocked("checkpoint_prefix_mismatch")
+        receipts = [sha256_file(root / "calls" / f"{cell['call_id']}.json") for cell in pilot]
+        summary["previous_snapshot_sha256"] = sha256_file(previous / "snapshot.json")
+        summary["ordered_call_receipts_sha256"] = digest(json.dumps(receipts).encode())
+        atomic_write_json(aggregate, summary)
+        snapshot(root, manifest, aggregate, name=checkpoint)
     if allow_snapshot and sum(statuses.get(s, 0) for s in ("complete", "incomplete", "in_flight")) == PILOT_CALLS:
         snapshot(root, manifest, aggregate)
     return summary
 
 
-def snapshot(root: Path, manifest: Path, aggregate: Path) -> None:
-    staging = root / ".pilot-snapshot.pending"
+def snapshot(root: Path, manifest: Path, aggregate: Path, *, name: str = "pilot-snapshot") -> None:
+    staging = root / f".{name}.pending"
     staging.mkdir(mode=0o700)
     index = {"plan_sha256": sha256_file(root / "plan.local.json")}
     for source in (manifest, aggregate):
@@ -270,7 +292,16 @@ def snapshot(root: Path, manifest: Path, aggregate: Path) -> None:
     atomic_write_json(staging / "snapshot.json", index)
     (staging / "snapshot.json").chmod(0o400)
     staging.chmod(0o500)
-    staging.rename(root / "pilot-snapshot")
+    staging.rename(root / name)
+
+
+def verify_snapshot(folder: Path, plan: Path) -> dict:
+    index = load_json(folder / "snapshot.json")
+    if (index["plan_sha256"] != sha256_file(plan)
+            or any(index[name] != sha256_file(folder / name)
+                   for name in ("generation.aggregate.json", "candidates.local.jsonl"))):
+        raise Blocked("snapshot_hash_mismatch")
+    return load_json(folder / "generation.aggregate.json")
 
 
 def verify_scale_approval(path: Path, root: Path) -> None:
@@ -287,6 +318,60 @@ def verify_scale_approval(path: Path, root: Path) -> None:
                 "pilot_snapshot_sha256": sha256_file(root / "pilot-snapshot/snapshot.json")}
     if any(approval.get(key) != value for key, value in expected.items()) or not approval.get("decision_provenance"):
         raise Blocked("missing_bound_strategic_scale_authorization")
+
+
+def run_batch(root, cells_to_run, model, send, screen, workers):
+    remaining = iter(cell for cell in cells_to_run
+                     if not (root / "calls" / f"{cell['call_id']}.json").exists())
+    blocked = False
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        active = set()
+
+        def submit_one():
+            if (cell := next(remaining, None)) is not None:
+                active.add(pool.submit(run_call, root / "calls", cell, model, send, screen))
+
+        for _ in range(workers):
+            submit_one()
+        while active:
+            done, active = wait(active, return_when=FIRST_COMPLETED)
+            for future in done:
+                if future.result()["status"] not in {"complete", "incomplete"}:
+                    blocked = True
+            if not blocked:
+                for _ in done:
+                    submit_one()
+    return not blocked
+
+
+def scale(root, matrix, model, send, screen, config, max_workers):
+    ordered = scale_order(matrix)
+    workers = 2
+    previous = root / "pilot-snapshot"
+    for end in range(128, len(ordered) + 1, 128):
+        name = f"checkpoint-{end:04}"
+        batch = ordered[max(32, end - 128):end]
+        if (root / f".{name}.pending").exists():
+            raise Blocked("incomplete_snapshot")
+        if not (root / name).exists():
+            if not run_batch(root, batch, model, send, screen, workers):
+                raise Blocked("scale_request_failed")
+        receipts = [load_json(root / "calls" / f"{cell['call_id']}.json") for cell in batch]
+        if any(receipt["status"] not in {"complete", "incomplete", "in_flight"} for receipt in receipts):
+            raise Blocked("scale_request_failed")
+        if not (root / name).exists():
+            summary = export(root, ordered[:end], config, allow_snapshot=False, checkpoint=name, previous=previous)
+        else:
+            summary = verify_snapshot(root / name, root / "plan.local.json")
+            ordered_hashes = [sha256_file(root / "calls" / f"{cell['call_id']}.json") for cell in ordered[:end]]
+            if (summary["previous_snapshot_sha256"] != sha256_file(previous / "snapshot.json")
+                    or summary["ordered_call_receipts_sha256"] != digest(json.dumps(ordered_hashes).encode())):
+                raise Blocked("checkpoint_receipt_chain_mismatch")
+        previous = root / name
+        clean = all(receipt["status"] == "complete" and receipt.get("attempts") == 1
+                    and receipt.get("elapsed_seconds", float("inf")) <= 30 for receipt in receipts)
+        workers = min(workers * 2, max_workers) if clean else 2
+    return summary
 
 
 def coordinate(root: Path, model: str, send, screen, *, workers: int, code_revision: str,
@@ -309,41 +394,20 @@ def coordinate(root: Path, model: str, send, screen, *, workers: int, code_revis
     (root / "calls").mkdir(mode=0o700, exist_ok=True)
     frozen = root / "pilot-snapshot"
     if frozen.exists():
-        index = load_json(frozen / "snapshot.json")
-        if (index["plan_sha256"] != sha256_file(path)
-                or any(index[name] != sha256_file(frozen / name)
-                       for name in ("generation.aggregate.json", "candidates.local.jsonl"))):
-            raise Blocked("pilot_snapshot_hash_mismatch")
+        pilot_summary = verify_snapshot(frozen, path)
         if scale_approval is None:
-            return load_json(frozen / "generation.aggregate.json")
+            return pilot_summary
     if scale_approval is not None:
         if not frozen.is_dir():
             raise Blocked("scale_requires_completed_pilot_snapshot")
         verify_scale_approval(scale_approval, root)
-    active_cells = matrix if scale_approval is not None else pilot
+    config = load_json(REPO_ROOT / "configs/data_quality/training_text_v1.json")
+    if scale_approval is not None:
+        return scale(root, matrix, model, send, screen, config, workers)
     if (root / ".pilot-snapshot.pending").exists():
         raise Blocked("incomplete_snapshot")
-    remaining = iter(cell for cell in active_cells if not (root / "calls" / f"{cell['call_id']}.json").exists())
-    blocked = False
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        active = set()
-
-        def submit_one():
-            if (cell := next(remaining, None)) is not None:
-                active.add(pool.submit(run_call, root / "calls", cell, model, send, screen))
-
-        for _ in range(workers):
-            submit_one()
-        while active:
-            done, active = wait(active, return_when=FIRST_COMPLETED)
-            for future in done:
-                if future.result()["status"] not in {"complete", "incomplete"}:
-                    blocked = True
-            if not blocked:
-                for _ in done:
-                    submit_one()
-    config = load_json(REPO_ROOT / "configs/data_quality/training_text_v1.json")
-    return export(root, active_cells, config, allow_snapshot=not blocked and scale_approval is None)
+    clean = run_batch(root, pilot, model, send, screen, workers)
+    return export(root, pilot, config, allow_snapshot=clean)
 
 
 def main():
