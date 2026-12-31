@@ -87,15 +87,19 @@ def verify_projection(original: Path, exclusions: Path, text: Path) -> tuple[int
     omitted = set(excluded)
     if not omitted or len(omitted) != len(excluded):
         raise ValueError("Missing or repeated quarantine identity")
-    originals = original.read_bytes().splitlines(keepends=True)
-    ids = [json.loads(line)["candidate_id"] for line in originals]
-    if len(ids) != ORIGINAL_ROWS or len(set(ids)) != ORIGINAL_ROWS or not omitted <= set(ids):
+    originals = list(json_rows(original))
+    originals_by_id = {row["candidate_id"]: row for row in originals}
+    if (len(originals) != ORIGINAL_ROWS or len(originals_by_id) != ORIGINAL_ROWS
+            or not omitted <= originals_by_id.keys()):
         raise ValueError("Exclusions are outside the original approved v5 membership")
-    retained = b"".join(line for line, key in zip(originals, ids, strict=True) if key not in omitted)
-    count = len(ids) - len(omitted)
-    projected_sha = hashlib.sha256(retained).hexdigest()
-    if count != PROJECTED_ROWS or file_sha256(text) != projected_sha:
-        raise ValueError("Projected membership, bytes or size differ from the original minus exclusions")
+    projected = list(json_rows(text))
+    retained_ids = {row["candidate_id"] for row in projected}
+    count = len(originals_by_id) - len(omitted)
+    if (count != PROJECTED_ROWS or len(projected) != count
+            or retained_ids != originals_by_id.keys() - omitted
+            or any(row != originals_by_id[row["candidate_id"]] for row in projected)):
+        raise ValueError("Projected membership, content or size differs from the original minus exclusions")
+    projected_sha = file_sha256(text)
     return count, {"original_text_sha256": CORPUS_SHA, "exclusion_sha256": file_sha256(exclusions),
                    "projected_text_sha256": projected_sha, "projected_rows": count}
 

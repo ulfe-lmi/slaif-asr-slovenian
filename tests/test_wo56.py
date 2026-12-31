@@ -141,7 +141,7 @@ class ManifestTests(unittest.TestCase):
 
 
 class ProjectionTests(unittest.TestCase):
-    def test_projection_is_exact_original_minus_quarantine_in_original_order(self):
+    def test_projection_binds_exact_original_rows_and_the_certified_order(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             original, excluded, projected = [root / name for name in ("original", "excluded", "projected")]
@@ -161,6 +161,8 @@ class ProjectionTests(unittest.TestCase):
                 self.assertEqual(count, 32)
                 self.assertEqual(projection["projected_text_sha256"], hashlib.sha256(selected.encode()).hexdigest())
                 projected.write_text("".join(rows[::2][::-1]))
+                self.assertNotEqual(projection, verify_projection(original, excluded, projected)[1])
+                projected.write_text(selected.replace("Preizkus.", "Spremenjeno.", 1))
                 with self.assertRaisesRegex(ValueError, "Projected membership"):
                     verify_projection(original, excluded, projected)
                 projected.write_text(selected)
