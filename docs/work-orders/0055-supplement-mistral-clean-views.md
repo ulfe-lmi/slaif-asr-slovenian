@@ -36,7 +36,7 @@ keeps the original source marker untouched.
 Run the exact unchanged text validator with the original config and both
 pinned protected indexes on 64,792 training-side texts (64,000 exact v5,
 792 projected supplement) and 96 independent holdout texts. Require 64,888
-matching review decisions and all checks to pass before synthesis. No
+matching review decisions and all checks to pass before mixed training. No
 threshold changes or other membership adjustments. Report failure first
 and preserve private review evidence. No Mistral corpus reaches the base
 manifest. Execute the CPU gate with
@@ -47,13 +47,15 @@ across two waves of 3,168, with four F presets per source in wave 1 and four
 M presets in wave 2. Each wave has 99 batches of 32 and 792 clips per preset.
 Keep all eight style views attached to their original source key. Apply the
 base per-clip Stage 9 checks and disallow duplicate WAV digests within the
-supplement and against the certified refreshed v5 manifest.
+supplement. Before mixing, compare against the certified refreshed v5 manifest
+and require zero WAV digest overlap.
 
 The supplement uses the base manifest fields, including integer `wave`,
 under a separate private root. Its certificate adds the original supplement
-source/review and scoped rights hashes, selected digest, combined validator
-report digest and base manifest SHA-256 while retaining the base geometry
-and provenance fields. Expected values are 792 supplement semantic rows,
+source/review and scoped rights hashes, selected digest and standalone
+validator report digest while retaining the base geometry and provenance
+fields. A later mixed-training review must bind the successful joint validator
+report digest and the base manifest SHA-256 separately. Expected values are 792 supplement semantic rows,
 96 comparison holdout rows, 6,336 manifest rows and 3,168 per wave with the
 four planned presets. Model training and promotion remain separate decisions.
 
@@ -66,3 +68,15 @@ the joint check. A standalone pass may support separately approved synthesis.
 The independent joint 64,792+96 verdict is mandatory before the supplemental
 audio can enter mixed training, regardless of render order. Use the same
 operator-managed exclusive GPU 1 lock for both render waves.
+
+The standalone check returned machine `TEXT_ACCEPTED` with 792 candidate
+texts, 96 independent holdout texts and 888 matching original decisions.
+Protected, cross-partition and fuzzy checks reported zero hits. The base and
+joint gates run independently.
+
+Use `scripts/run_v5_refresh_supplement.py render --approved-commit <commit>
+--gpu-python <asr-python> --assets <model-dir>` in the pinned WO0053
+environment. The runner acquires the common `$REFRESH_ROOT/gpu1.lock` once
+around both waves. It records wall time and physical-GPU metrics in the
+private supplement audio directory and releases the lock before CPU
+`finalize`. The output is a standalone diagnostic audio certificate only.
