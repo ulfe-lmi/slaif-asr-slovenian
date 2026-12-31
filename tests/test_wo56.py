@@ -177,7 +177,7 @@ class FidelityTests(unittest.TestCase):
         self.assertEqual({row["voice"] for row in sampled}, set(VOICES))
         self.assertEqual([row["clip"] for row in sampled], controls)
 
-    def test_reviewed_readiness_probe_is_compatible_only_with_same_runtime(self):
+    def test_original_readiness_does_not_cover_corrected_guard(self):
         old = canonical_sha({
             path: hashlib.sha256(subprocess.check_output(
                 ["git", "-C", str(ROOT), "show", f"{PRE_AUDIT_PROBE_COMMIT}:{path}"]
@@ -185,7 +185,7 @@ class FidelityTests(unittest.TestCase):
         })
         previous = {"runner_sha256": old, "cuda": "12.6"}
         current = {"runner_sha256": "new", "cuda": "12.6"}
-        self.assertTrue(readiness_matches(previous, current))
+        self.assertFalse(readiness_matches(previous, current))
         self.assertFalse(readiness_matches(previous, {**current, "cuda": "12.2"}))
         self.assertFalse(readiness_matches({**previous, "runner_sha256": "unknown"}, current))
 

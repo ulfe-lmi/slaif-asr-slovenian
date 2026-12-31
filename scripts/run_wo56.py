@@ -44,8 +44,8 @@ BASE_SHA = "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
 NEMO_REV = "8044a3924bfcfe8ef71d792bb73bf274fe853575"
 RATES = {"decoder": 5e-4, "joint": 5e-4, "encoder_all_layers": 5e-6, "fusion_bridge": 5e-5}
 COUNTS = (14_940_160, 9_455_648, 604_545_024, 4_459_520)
-MAX_SAMPLES = 20 * 16_000
-MAX_TOKENS = 128
+MAX_SAMPLES = 21 * 16_000
+MAX_TOKENS = 131
 PIPER = "sl-corpus-v2-independent-synthetic-holdout-v1"
 SUPERTONIC = "sl-corpus-v2-supertonic3-multivoice-v1"
 HOLDOUT_SHA = "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5"
@@ -549,7 +549,8 @@ def probe(args, recipe: dict, identity: dict) -> None:
         torch.cuda.empty_cache()
         if status == "PASSED":
             break
-    report = {"identity": identity, "attempts": attempts, "hardware": hardware}
+    report = {"identity": identity, "attempts": attempts, "hardware": hardware,
+              "envelope": {"max_samples": MAX_SAMPLES, "max_tokens": MAX_TOKENS}}
     atomic_write_json(probe_path, report)
     print(f"Readiness passed at physical batch {select_probe_shape(attempts)}.", flush=True)
 
@@ -756,6 +757,13 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
             raise ValueError("Paired fidelity audit belongs to another data or code identity")
         audits[source] = file_sha256(receipt)
     exposures = sum(map(len, plan))
+    admission_identity = identity
+    admission_revision = git_head(ROOT)
+    if getattr(args, "recovery_erratum", None):
+        from wo56_recovery_erratum import ORIGINAL_RUNNER
+        parent = read_json(args.output / "run-lock.local.json")
+        admission_identity = {key: parent[key] for key in identity}
+        admission_revision = ORIGINAL_RUNNER
     expected = {
         "work_order": "0056", "status": "DIAGNOSTIC_ONLY", "training_authorized": True,
         "training_eligible": False, "accepted_parent": "none",
@@ -764,8 +772,8 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
         "fidelity_audit_sha256_by_source": audits, "inputs": identities,
         "evaluation_inputs": eval_ids, "rounds": ROUNDS, "exposures": exposures,
         "optimizer_steps": exposures // BATCH, "plan_sha256": schedule_sha(plan),
-        "round_exposures": len(plan[0]), "runner_revision": git_head(ROOT),
-        "execution_identity_sha256": canonical_sha(identity),
+        "round_exposures": len(plan[0]), "runner_revision": admission_revision,
+        "execution_identity_sha256": canonical_sha(admission_identity),
         "probe_sha256": file_sha256(args.output / "probe.local.json"),
     }
     reviewer = admission.get("reviewer", {})
@@ -797,7 +805,7 @@ def prepare_batch(model, waveforms, transcripts, torch) -> tuple:
 def save_recovery(args, torch, *, model, optimizer, completed_round, lock_sha, history, round_length) -> None:
     import numpy as np
 
-    recovery = args.output / "recovery"
+    recovery = getattr(args, "erratum_recovery_root", None) or args.output / "recovery"
     recovery.mkdir(exist_ok=True, mode=0o700)
     # Alternate generations. Publish the completion marker only after the new
     # state is durable; the previous marker continues to name a valid state.
@@ -894,6 +902,18 @@ def build_run_lock(identity: dict, hardware: dict, plan: list, inputs: dict,
 
 def plan_run_lock(args, identity: dict, plan: list, inputs: dict, eval_ids: dict,
                   admission: dict, *, actual_hardware: dict | None = None) -> dict:
+    if getattr(args, "recovery_erratum", None):
+        from wo56_recovery_erratum import validate_recovery_erratum
+
+        lock, digest = validate_recovery_erratum(
+            args, identity, read_json=read_json, runner_revision=git_head(ROOT),
+            max_frames=MAX_SAMPLES, max_tokens=MAX_TOKENS, actual_hardware=actual_hardware,
+        )
+        if (lock["inputs"] != inputs or lock["evaluation_inputs"] != eval_ids
+                or lock["plan_sha256"] != schedule_sha(plan) or lock["admission_sha256"] != file_sha256(args.admission)):
+            raise ValueError("Reconstructed run inputs differ from the original locked plan")
+        args.verified_erratum_sha256 = digest
+        return lock
     probe_path = args.output / "probe.local.json"
     probe = read_json(probe_path)
     if actual_hardware is not None and probe["hardware"] != actual_hardware:
@@ -951,12 +971,25 @@ def train(args, torch, identity: dict, hardware: dict, plan: list, inputs: dict,
     verify_surface08_optimizer_scope(optimizer, model, RATES)
     completed, history = recover(args, torch, model, optimizer, lock_sha=lock_sha,
                                   round_length=len(plan[0])) if args.resume else (0, [])
+    if getattr(args, "recovery_erratum", None):
+        if completed != 0 or history or optimizer.state:
+            raise ValueError("Erratum requires the complete original round-0 optimizer and RNG state")
+        exact = check_integrity(model, initial, allow_updates=False)
+        if exact["changed_running_stat_buffers"]:
+            raise ValueError("Round-0 recovery differs from the original frozen buffers")
+        with (args.output / "resume-erratum-v1.claim.local.json").open("x", encoding="utf-8") as stream:
+            json.dump({"parent_lock_sha256": lock_sha,
+                       "recovery_erratum_sha256": args.verified_erratum_sha256}, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        args.erratum_recovery_root = args.output / "recovery-erratum-v1"
     if not args.resume:
         save_recovery(args, torch, model=model, optimizer=optimizer, completed_round=0,
                       lock_sha=lock_sha, history=history, round_length=len(plan[0]))
     profiles = read_json(OTF / "configs/augmentation/scale200_transcript_preserving_v1.json")["augmentation_profiles"]
     reporter = LiveProgressReporter(stage="train", arm="wo0056_surface08",
-                                    ndjson_path=args.output / "progress.local.ndjson")
+                                    ndjson_path=args.output / ("progress-resume-erratum-v1.local.ndjson"
+                                                               if getattr(args, "recovery_erratum", None) else "progress.local.ndjson"))
     reporter.start(message="Locked Surface08 run")
     for index, clips in enumerate(plan[completed:], completed):
         start = time.monotonic()
@@ -1022,9 +1055,10 @@ def train(args, torch, identity: dict, hardware: dict, plan: list, inputs: dict,
     atomic_write_json(complete, {
         "lock_sha256": lock_sha, "checkpoint_sha256": file_sha256(final),
         "rounds": history, "integrity": integrity,
+        "recovery_erratum_sha256": getattr(args, "verified_erratum_sha256", None),
         "peak_allocated_mib": torch.cuda.max_memory_allocated() / 1024**2,
     })
-    recovery = args.output / "recovery"
+    recovery = getattr(args, "erratum_recovery_root", None) or args.output / "recovery"
     for filename in ("slot-0.local.pt", "slot-1.local.pt", "complete.local.json"):
         (recovery / filename).unlink(missing_ok=True)
     reporter.complete(message="Final checkpoint completed and verified")
@@ -1050,11 +1084,21 @@ def evaluate(args, recipe: dict, splits: dict, identities: dict, identity: dict)
     lock = read_json(args.output / "run-lock.local.json")
     completed = read_json(args.output / "final-complete.local.json")
     final = args.output / "final.local.nemo"
+    if getattr(args, "recovery_erratum", None):
+        from wo56_recovery_erratum import validate_recovery_erratum
+
+        _, digest = validate_recovery_erratum(
+            args, identity, read_json=read_json, runner_revision=git_head(ROOT),
+            max_frames=MAX_SAMPLES, max_tokens=MAX_TOKENS, check_original=False,
+        )
+        if completed.get("recovery_erratum_sha256") != digest:
+            raise ValueError("Final receipt does not bind the approved erratum")
     if (completed["lock_sha256"] != canonical_sha(lock)
             or completed["checkpoint_sha256"] != file_sha256(final)
             or lock["evaluation_inputs"] != identities or lock["rounds"] != ROUNDS
             or len(completed["rounds"]) != ROUNDS
-            or any(lock.get(key) != value for key, value in identity.items())):
+            or any(lock.get(key) != value for key, value in identity.items()
+                   if key != "runner_sha256" or not getattr(args, "recovery_erratum", None))):
         raise ValueError("Final checkpoint does not match the fixed run")
     real = {key: splits[key] for key in GATES}
     synthetic = {key: value for key, value in splits.items() if key not in GATES}
@@ -1082,13 +1126,19 @@ def main() -> None:
     for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "membership", "selection", "original-review", "selected-review",
                  "text-validation", "supplement-certificate", "supplement-text", "supplement-manifest",
                  "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock",
-                 "mediaatlas-checkpoint"):
+                 "mediaatlas-checkpoint", "recovery-erratum", "erratum-probe", "envelope-proof"):
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--protected-index", action="append", type=Path, default=[])
     parser.add_argument("--audit-source", choices=("supplement", "v5"))
     parser.add_argument("--approved-commit")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    erratum_args = (args.recovery_erratum, args.erratum_probe, args.envelope_proof)
+    if any(erratum_args) and (not all(erratum_args) or not args.admission or not args.gpu_lock
+                              or args.stage not in {"check-lock", "train", "evaluate"}):
+        parser.error("Erratum verification requires its committed record, fresh probe, proof, parent admission and lock")
+    if args.stage == "train" and (not args.resume or not args.recovery_erratum):
+        parser.error("This amended runner permits optimization only with the approved erratum and --resume")
     if args.resume and args.stage != "train":
         parser.error("--resume is available for training only")
     if args.stage in ("verify", "check-lock", "train", "evaluate") and not (
