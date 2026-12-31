@@ -1,5 +1,16 @@
 # Work Order 0055 — Scale8000 clean audio refresh
 
+> **Superseded.** Use the [certified 32,000-source curated plan](0055-curated-v5-32000.md)
+> and its [reproduction runbook](0055-reproduction.md). The full 64,000-source
+> render and finalizer were never executed. Its canonical CPU preflight and
+> the original 64,792-source joint preflight were started and later aborted.
+> See the [standalone supplement](0055-supplement-mistral-clean-views.md),
+> [text diversity and blind review](../data-reports/0055-text-diversity-and-blind-review.md),
+> and [curated text](../data-reports/0055-curated-v5-text-validation.json),
+> [curated audio](../data-reports/0055-curated-v5-audio.json), and
+> [supplement audio](../data-reports/0055-standalone-supplement-audio.json)
+> aggregate evidence.
+
 **Status `DIAGNOSTIC_ONLY`.** The delegated reviewer specified the design on 2026-12-31. Synthesis
 requires that reviewer to release the exact protocol commit. No training, GPU evaluation, publication or checkpoint
 selection is in scope. ADRs [0006](../adr/0006-training-data-admission-policy.md),
@@ -143,25 +154,11 @@ manifest to synthetic training. This evidence certificate emits
 `pronunciation_review="PENDING"`. WO0056 needs its own approved decision
 and the committed privacy-safe evidence digest before training.
 
-## Execution and verification
+## Historical command disposition
 
-Run against the reviewed clean commit. Materialize the pinned
-helper by writing `git show abc317f4e488e53ffaf7779ddfca6250fcf55c95:scripts/build_slovenian_rate_pairs.py`
-to `$REFRESH_ROOT/inputs/wo53.py` with umask 077. Keep the WO0053 environment and
-verified assets external. Invoke the runner with `PYTHONPATH=.` and
-`PYTHONDONTWRITEBYTECODE=1`.
-
-1. Stage the six read-only inputs under `$REFRESH_ROOT/inputs` and run
-   `python scripts/run_v5_refresh.py preflight` on CPU.
-2. After the delegated reviewer releases the commit and the GPU is available, run
-   `python scripts/run_v5_refresh.py render --wave 1 --approved-commit <commit> --gpu-uuid <uuid> --gpu-python <asr-python> --assets <model-dir>`
-   with the pinned Supertonic Python and GPU 1 environment. Repeat for wave 2.
-3. Run `python scripts/run_v5_refresh.py finalize` on CPU with the same
-   pinned runtime. The initial text-preflight commit `fa4d015` remains valid
-   for the audio audit performance revision. The runner verifies the original
-   report and unchanged validator implementation, config and protected
-   metadata. The certificate records both revisions. Review both outlier files and the certificate. Commit
-   privacy-safe aggregate evidence only after the actual outcome is known.
-4. Verify CPU unit tests, shell syntax, tracked Python compilation and Git
-   whitespace before review. Record GPU execution, stages and checks as
-   pending until they run.
+The archived `scripts/run_v5_refresh.py preflight` command ran on CPU at
+`fa4d015778ff71dc3c48defe77025949e4f7f04c` and was aborted when the delegated
+reviewer changed the source selection. The full-corpus launcher was held before
+rendering. Its `render --wave 1`, `render --wave 2` and `finalize` commands were
+never executed. Subsequent execution used the separate curated and supplement
+entry points in the [reproduction runbook](0055-reproduction.md).

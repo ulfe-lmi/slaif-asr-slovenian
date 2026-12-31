@@ -1,5 +1,16 @@
 # WO0055 supplement — Internal Mistral clean audio
 
+**Certified outcome.** The standalone bank contains 6,336 Stage 9-passed
+clips from 792 unchanged source texts. The later curated joint text
+validation passed, as did the audit for native and final WAV digest overlap
+between the two certified banks. WO0056 still owns fidelity review and
+training authorization.
+
+[Exact reproduction commands](0055-reproduction.md) ·
+[Curated WO0055 plan](0055-curated-v5-32000.md) ·
+[Standalone audio evidence](../data-reports/0055-standalone-supplement-audio.json) ·
+[Diversity and blind review](../data-reports/0055-text-diversity-and-blind-review.md)
+
 **Scope `DIAGNOSTIC_ONLY`.** The GaMS v5 base refresh takes priority. This
 supplement has a separate validation gate and is outside the base job and its
 manifest. Supplement GPU execution requires the delegated reviewer's separate
