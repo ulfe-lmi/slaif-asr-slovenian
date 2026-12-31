@@ -31,6 +31,14 @@ class GrowthTests(unittest.TestCase):
             self.assertEqual(set(Counter(cell["register"] for cell in block).values()), {4})
             self.assertEqual(set(Counter((cell["seed"] - 570001) % 4 for cell in block).values()), {8})
 
+    def test_scale_workers_tolerates_length_limit_and_uses_median(self):
+        clean = {"status": "complete", "attempts": 1, "elapsed_seconds": 9}
+        incomplete = {"status": "incomplete", "attempts": 1, "elapsed_seconds": 110}
+        self.assertEqual(growth.scale_workers([clean, incomplete, clean], 8), 8)
+        self.assertEqual(growth.scale_workers([clean, incomplete, incomplete], 8), 4)
+        self.assertEqual(growth.scale_workers([clean, {**clean, "attempts": 2}], 8), 2)
+        self.assertEqual(growth.scale_workers([clean], 4), 4)
+
     def test_scale_checkpoints_preserve_pilot_and_resume_without_calls(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

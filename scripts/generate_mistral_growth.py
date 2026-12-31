@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import stat
+from statistics import median
 import subprocess
 from threading import Lock
 import time
@@ -344,13 +345,26 @@ def run_batch(root, cells_to_run, model, send, screen, workers):
     return not blocked
 
 
+def scale_workers(receipts: list[dict], cap: int) -> int:
+    if any(receipt.get("attempts", 1) > 1 for receipt in receipts):
+        return 2
+    if all(receipt["status"] in {"complete", "incomplete"} and "elapsed_seconds" in receipt
+           for receipt in receipts) and median(receipt["elapsed_seconds"] for receipt in receipts) <= 30:
+        return cap
+    return min(4, cap)
+
+
 def scale(root, matrix, model, send, screen, config, max_workers):
     ordered = scale_order(matrix)
-    workers = 2
+    workers = min(4, max_workers)
     previous = root / "pilot-snapshot"
-    for end in range(128, len(ordered) + 1, 128):
+    start = PILOT_CALLS
+    first_scale_window = PILOT_CALLS + 128
+    boundaries = sorted([first_scale_window, *range(128, len(ordered) + 1, 128)])
+    for end in boundaries:
         name = f"checkpoint-{end:04}"
-        batch = ordered[max(32, end - 128):end]
+        batch = ordered[start:end]
+        start = end
         if (root / f".{name}.pending").exists():
             raise Blocked("incomplete_snapshot")
         if not (root / name).exists():
@@ -359,6 +373,11 @@ def scale(root, matrix, model, send, screen, config, max_workers):
         receipts = [load_json(root / "calls" / f"{cell['call_id']}.json") for cell in batch]
         if any(receipt["status"] not in {"complete", "incomplete", "in_flight"} for receipt in receipts):
             raise Blocked("scale_request_failed")
+        if end == first_scale_window:
+            window = [load_json(root / "calls" / f"{cell['call_id']}.json")
+                      for cell in ordered[PILOT_CALLS:end]]
+            workers = scale_workers(window, max_workers)
+            continue
         if not (root / name).exists():
             summary = export(root, ordered[:end], config, allow_snapshot=False, checkpoint=name, previous=previous)
         else:
@@ -368,9 +387,10 @@ def scale(root, matrix, model, send, screen, config, max_workers):
                     or summary["ordered_call_receipts_sha256"] != digest(json.dumps(ordered_hashes).encode())):
                 raise Blocked("checkpoint_receipt_chain_mismatch")
         previous = root / name
-        clean = all(receipt["status"] == "complete" and receipt.get("attempts") == 1
-                    and receipt.get("elapsed_seconds", float("inf")) <= 30 for receipt in receipts)
-        workers = min(workers * 2, max_workers) if clean else 2
+        if end > first_scale_window:
+            workers = scale_workers(receipts, max_workers)
+        elif any(receipt.get("attempts", 1) > 1 for receipt in receipts):
+            workers = 2
     return summary
 
 
@@ -415,10 +435,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--prior-repo", type=Path, required=True)
-    parser.add_argument("--workers", type=int, choices=range(2, 9), default=2)
+    parser.add_argument("--workers", type=int, choices=range(2, 9))
     parser.add_argument("--scale-approval", type=Path)
     args = parser.parse_args()
-    if args.scale_approval is None and args.workers > 4:
+    workers = args.workers or (8 if args.scale_approval is not None else 2)
+    if args.scale_approval is None and workers > 4:
         parser.error("Pilot concurrency cannot exceed four")
     root = args.root
     if not root.is_absolute() or root.name != CORPUS or root.parent.name != "runs" or root.resolve() != root:
@@ -439,7 +460,7 @@ def main():
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
         prior = prior_generator(args.prior_repo)
         transport = Transport(base, key, prior.NoRedirect)
-        result = coordinate(root, model, transport.send, prior.screen, workers=args.workers, code_revision=revision,
+        result = coordinate(root, model, transport.send, prior.screen, workers=workers, code_revision=revision,
                             scale_approval=args.scale_approval)
         print(json.dumps(result, sort_keys=True), flush=True)
         clean_cells = sum(result["call_status"].get(s, 0) for s in ("complete", "incomplete", "in_flight"))

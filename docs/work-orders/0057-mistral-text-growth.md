@@ -93,9 +93,12 @@ index and the ordered private call receipt hashes. Readers use snapshot
 directories for WO0058 and verify their index before review. Live export
 files may be replaced as checkpoints advance.
 
-Scale starts with two workers. After a checkpoint it may double to four and
-then eight, bounded by the command's worker cap, only if every call in the
-preceding block returned a complete response on its first attempt within 30
-seconds. Retries, incomplete responses, ambiguous work, or slower calls
-return the next block to two workers. Transport backoff still applies during
-the block. Resumption submits only calls without a persisted receipt.
+An approved pilot qualifies scale to start at four workers, subject to the
+command's worker cap. After the first 128 post-pilot requests, scale may
+increase to eight only with no service error, timeout, or rate limit and
+median call latency at or below 30 seconds. A slower median keeps concurrency
+at four. An isolated length-limited response does not signal overload.
+A rate-limit retry reduces concurrency to two at the next boundary and
+backoff applies immediately. An unresolved service error or timeout stops
+submission. Later checkpoint intervals apply the same latency and retry
+policy. Resumption submits only calls without a persisted receipt.
