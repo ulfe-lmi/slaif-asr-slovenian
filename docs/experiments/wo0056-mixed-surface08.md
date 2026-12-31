@@ -67,6 +67,28 @@ Batch 1, unbucketed, cache-aware context `[56, 3]` (nominal 320 ms), target `sl-
 | synthetic-holdout-M5 | base | 96 | 67.134 / 32.601 | 186 / 8 / 237 | 17 | 61.180 / 30.838 | 188 / 9 / 197 | 17 |
 | synthetic-holdout-M5 | final | 96 | 6.542 / 1.980 | 7 / 5 / 30 | 0 | 4.658 / 1.626 | 7 / 5 / 18 | 0 |
 
+## Interpretation
+
+Against the matched untouched base, normalized WER fell by 8.155 percentage
+points on FLEURS-v2 and 24.902 on ARTUR-J. Empty hypotheses across the two
+real gates fell from 13 to zero.
+
+The comparison with historical Surface07 is mixed. Experiment 0028 reported
+42.090% FLEURS-v2 and 47.532% ARTUR-J WER, versus 44.548% and 42.551% for
+WO0056. Both evaluations used unbucketed batch 1, context `[56, 3]`, and the
+same normalizer. Experiment 0028 replayed a preselected Surface07 checkpoint
+from the fixed scale-2000 augmentation recipe on an RTX 3090. WO0056 used
+the final fixed-round Surface08 checkpoint from curated v5 plus Mistral with
+standard OTF augmentation on an A100. [Surface07 training and selection](0027-fixed-scale2000-surface07-topencoder-fusion.md) · [Experiment 0028 canonical replay](0028-surface07-canonical-batch1-evaluation.md)
+
+Experiment 0031's 39.353% FLEURS-v2 and 39.974% ARTUR-J WER came from a
+duration-bucketed batch-32 directional replay of controller-selected round 5,
+using its original scale-8000 clean audio and OTF recipe. The different
+batching, data, and selection protocol preclude a direct ranking against
+WO0056's fixed-final batch-1 result. The mixed recipe gives no isolated
+estimate of the Mistral supplement's effect or basis for promotion.
+[Experiment 0031 pinned report](https://github.com/ulfe-lmi/slaif-asr-slovenian/blob/a7597b683530bdf0307756610730aafd79d0e479/docs/experiments/0031-surface08-scale8000-otf-augmented.md)
+
 ## WO0050 baseline parity
 
 The fresh untouched-base aggregate SHA-256 is `bc79412bd4fe3dbc6c72bb6d16b1a66c675716bff30c681432ad6298c006934a`. Both canonical gate replays exactly matched every historical committed raw and normalized metric field, including empties and edit totals. All 1,090 reference–hypothesis pairs also matched the private historical replays. The historical aggregates omitted raw per-operation word counts. The table’s raw D / I / S values were recomputed from those exact matching predictions.
@@ -109,6 +131,27 @@ hash. The original canonical real-gate base replay used the calibrated
 WO0050 cache-aware environment with the pinned recipe and checkpoint.
 The final evaluation reused its digest-bound real-gate aggregate.
 
+The initial probe and both fidelity audits preceded admission. Each required
+its approved detached runner, the pinned runtime and model files above,
+private output directories, and the shared GPU 1 lock. The initial dummy
+probe used the original 320,000-sample and 128-token envelope without reading
+a dataset or applying optimizer updates. The supplement audit required its
+standalone 6,336-clip Stage 9 certificate, rights and text receipts, plus the
+pinned protected indexes. The v5 audit required the curated 128,000-clip
+Stage 9 certificate, original and selected text and review evidence, private
+membership, and its standalone official validation. Each audited 256
+synthetic clips with both the untouched base and pinned MediaAtlas, under the
+same batch-1 cache-aware settings. MediaAtlas was an external recognizer with
+real-speech training provenance. Its checkpoint at revision
+`f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e` had SHA-256
+`a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96`.
+
+The lock deliberately binds this run's evidence, device, and exact artifacts.
+It is intentionally non-reusable as-is from a clean checkout. Initializing a
+new run requires fresh authorization, preflight, and a new admission and
+lock. The recovery erratum covers only the original interrupted run.
+
+
 ```bash
 export CUDA_DEVICE_ORDER=PCI_BUS_ID NVIDIA_TF32_OVERRIDE=0 OMP_NUM_THREADS=2
 export CUDA_HOME="$WO56_CUDA" CUDA_PATH="$WO56_CUDA"
@@ -124,21 +167,54 @@ common=(--output "$WO56_RUN_ROOT" --checkpoint "$BASE_CHECKPOINT"
   --eval-root "$WO50_RECIPE_ROOT" --nemo-root "$NEMO_ROOT"
   --gate-runs "$WO50_BASE_REPLAY_ROOT" --synthetic-runs "$WO50_SYNTHETIC_ROOT"
   --holdout-text "$WO55_ROOT/inputs/accepted-holdout.local.jsonl")
-inputs=(--wo55-certificate "$v/audio/certificate.json"
+v5_inputs=(--wo55-certificate "$v/audio/certificate.json"
   --manifest "$v/audio/training-audio-manifest.local.jsonl"
   --text "$v/selected-training.local.jsonl" --membership "$v/membership.local.jsonl"
   --selection "$v/selection.aggregate.json" --selected-review "$v/original-reviews-subset.local.jsonl"
   --original-text "$WO55_ROOT/inputs/fixed-combined-training-text.local.jsonl"
   --original-review "$WO55_ROOT/inputs/whole-file-text-decisions.local.jsonl"
-  --text-validation "$v/official/base/validation.json" --joint-validation "$v/official/joint/validation.json"
-  --supplement-certificate "$a/certificate.json" --supplement-manifest "$a/training-audio-manifest.local.jsonl"
+  --text-validation "$v/official/base/validation.json")
+supplement_inputs=(--supplement-certificate "$a/certificate.json" --supplement-manifest "$a/training-audio-manifest.local.jsonl"
   --supplement-text "$WO55_ROOT/supplement/inputs/approved-originals.local.jsonl"
   --supplement-selected "$t/selected-supplement.local.jsonl" --supplement-rights "$t/rights.local.json"
-  --supplement-standalone-validation "$t/text-validation.json"
-  --protected-index "$WO55_ROOT/inputs/artur-j-public-gate-v1.index.json"
+  --supplement-standalone-validation "$t/text-validation.json")
+protected=(--protected-index "$WO55_ROOT/inputs/artur-j-public-gate-v1.index.json"
   --protected-index "$WO55_ROOT/inputs/fleurs-sl-si-test-full-v2.index.json")
+inputs=("${v5_inputs[@]}" --joint-validation "$v/official/joint/validation.json"
+  "${supplement_inputs[@]}" "${protected[@]}")
 original_rev=103299605c579d006c757aea26cf0af0c1078d09
 repair_rev=d65f50fdbdf9f334294079c45f2288b15b89ab87
+
+# Original no-update dummy probe, before admission.
+initial_probe_rev=bf9d21feea7ccfbff15df80443e20bd13a441da3
+cd "$WO56_INITIAL_PROBE_RUNNER"
+export PYTHONPATH="$WO56_INITIAL_PROBE_RUNNER:$WO56_NEMO_IMPORT_ROOT"
+CUDA_VISIBLE_DEVICES=1 "$WO56_PYTHON" scripts/run_wo56.py probe \
+  --output "$WO56_RUN_ROOT" --checkpoint "$BASE_CHECKPOINT" \
+  --eval-root "$WO50_RECIPE_ROOT" --nemo-root "$NEMO_ROOT" \
+  --approved-commit "$initial_probe_rev" --gpu-lock "$GPU1_LOCK"
+
+# Standalone supplement fidelity audit, before mixed admission.
+supplement_audit_rev=e296fea841914c7e76377ec54ef7d42dd152c2d6
+cd "$WO56_SUPPLEMENT_AUDIT_RUNNER"
+export PYTHONPATH="$WO56_SUPPLEMENT_AUDIT_RUNNER:$WO56_NEMO_IMPORT_ROOT"
+CUDA_VISIBLE_DEVICES=1 "$WO56_PYTHON" scripts/run_wo56.py audit \
+  --audit-source supplement --output "$WO56_RUN_ROOT" --checkpoint "$BASE_CHECKPOINT" \
+  --mediaatlas-checkpoint "$MEDIAATLAS_CHECKPOINT" \
+  --eval-root "$WO50_RECIPE_ROOT" --nemo-root "$NEMO_ROOT" \
+  --approved-commit "$supplement_audit_rev" --gpu-lock "$GPU1_LOCK" \
+  "${supplement_inputs[@]}" "${protected[@]}"
+
+# Curated v5 fidelity audit, after v5 Stage 9 and before mixed admission.
+v5_audit_rev=7a6b558d8b212660629fc6d03c6f27136a32c7f8
+cd "$WO56_V5_AUDIT_RUNNER"
+export PYTHONPATH="$WO56_V5_AUDIT_RUNNER:$WO56_NEMO_IMPORT_ROOT"
+CUDA_VISIBLE_DEVICES=1 "$WO56_PYTHON" scripts/run_wo56.py audit \
+  --audit-source v5 --output "$WO56_RUN_ROOT" --checkpoint "$BASE_CHECKPOINT" \
+  --mediaatlas-checkpoint "$MEDIAATLAS_CHECKPOINT" \
+  --eval-root "$WO50_RECIPE_ROOT" --nemo-root "$NEMO_ROOT" \
+  --approved-commit "$v5_audit_rev" --gpu-lock "$GPU1_LOCK" \
+  "${v5_inputs[@]}" "${protected[@]}"
 
 # Original launcher, which stopped at the original batch guard.
 cd "$WO56_ORIGINAL_RUNNER"
