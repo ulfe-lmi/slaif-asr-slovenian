@@ -20,6 +20,11 @@ from slaif_asr.config import REPO_ROOT
 TARGET = 4096
 PRIOR_ROWS = 32792
 HOLDOUT_ROWS = 96
+PILOT_PROMPT = "wo0057-sl-growth-prompt-v1"
+SCALE_PROMPT = "wo0057-sl-growth-prompt-v2"
+SCALE_REVISION = "1f2bd261bce7b585f30f6d44be1a4ddbc903c048"
+SCALE_APPROVAL_SHA = "d9151aa5b586a4b5326aa68057db2d142a207c63c306169182917940ece96915"
+SCALE_SUFFIX_SHA = "d0ef01cccd07b3450735bc132c509a8fa7e2d772c032035ad02de2b2e4c6ee8b"
 POLICY = REPO_ROOT / "configs/data_quality/training_text_v1.json"
 ROLE = "selected_training"
 PINS = {
@@ -151,7 +156,7 @@ def record(row, config, role=ROLE):
     return dq.validate_text_record({**row, "partition_role": role}, expected_role=role, config=config)
 
 
-def provenance_ok(row):
+def provenance_ok(row, expected_prompt):
     generation = row.get("generation", {})
     matched = re.fullmatch(r"(growth57-(57\d{4}))-\d{2}", row["candidate_id"])
     return (matched is not None and 570001 <= int(matched[2]) <= 571024
@@ -162,7 +167,7 @@ def provenance_ok(row):
             and row.get("template_family_id") is None
             and row.get("spoken_text") == row.get("target_text")
             and generation.get("model") == "Mistral 5 Nano"
-            and generation.get("prompt_revision") == "wo0057-sl-growth-prompt-v1"
+            and generation.get("prompt_revision") == expected_prompt
             and generation.get("revision") is None and generation.get("labels_provisional") is True
             and all(isinstance(generation.get(field), str) and generation[field]
                     for field in ("model", "prompt_revision", "register", "situation"))
@@ -252,8 +257,18 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         raise ValueError("Generator plan digest mismatch")
     plan = json.loads(plan_bytes)
     cells = {cell["call_id"]: cell for cell in plan["matrix"]}
-    if len(cells) != 1024 or plan["prompt_revision"] != "wo0057-sl-growth-prompt-v1":
+    if len(cells) != 1024 or plan["prompt_revision"] != PILOT_PROMPT:
         raise ValueError("Unexpected WO0057 full matrix")
+    if not pilot:
+        approval_path = root / "scale-approval.local.json"
+        private(approval_path, 0o600)
+        if dq.sha256_file(approval_path) != SCALE_APPROVAL_SHA:
+            raise ValueError("WO0057 scale approval digest mismatch")
+        approval = dq.load_json(approval_path)
+        if (approval["plan_sha256"] != plan_sha or approval["prompt_revision"] != SCALE_PROMPT
+                or approval["suffix_sha256"] != SCALE_SUFFIX_SHA
+                or approval["pilot_snapshot_sha256"] != dq.sha256_file(folder.parent / "pilot-snapshot/snapshot.json")):
+            raise ValueError("Scale approval does not bind this plan and pilot")
     labels = {
         axis: {value: f"{prefix}{i:02d}" for i, value in enumerate(
             sorted({cell[axis] for cell in cells.values()}), 1)}
@@ -284,7 +299,8 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
     for key, (row, _) in rows.items():
         text = row["target_text"]
         cell = cells.get(row.get("source_family_id"), {})
-        if (not provenance_ok(row) or key in baseline or not cell
+        expected_prompt = PILOT_PROMPT if cell.get("pilot") else SCALE_PROMPT
+        if (not provenance_ok(row, expected_prompt) or key in baseline or not cell
                 or (pilot and cell.get("pilot") is not True)
                 or row["domain"] != cell["domain"]
                 or any(row["generation"][field] != cell[field] for field in ("seed", "register", "situation"))):
@@ -380,6 +396,8 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
     })
     dq.atomic_write_json(root / "screen.aggregate.json", {
         "status": "REVIEW_PENDING", "source_sha256": expected_sha, "plan_sha256": plan_sha,
+        "scale_revision": None if pilot else SCALE_REVISION,
+        "scale_approval_sha256": None if pilot else SCALE_APPROVAL_SHA,
         "source_rows": len(rows), "eligible_rows": len(kept),
         "pilot_eligible": pilot_count, "domains": len({rows[key][0]["domain"] for key in kept}),
         "registers": dict(registers), "short_questions": short_questions,
@@ -451,8 +469,12 @@ def write_packet(root, state, rows, keys, number):
     legend = ["Legends describe proposed content and register."]
     for axis, values in (("domain", domains), ("register", registers)):
         legend.extend(f"{label[axis][value]} {value}" for value in sorted(values))
+    grouped = defaultdict(list)
+    for key in keys:
+        grouped[rows[key][0]["source_family_id"]].append(key)
     entries, lines = [], []
-    for index, key in enumerate(keys, 1):
+    grouped_keys = [key for group in grouped.values() for key in group]
+    for index, key in enumerate(grouped_keys, 1):
         row, line = rows[key]
         entries.append({"index": index, "candidate_id": key, "original_row_sha256": digest_line(line)})
         domain = label["domain"][row["domain"]]

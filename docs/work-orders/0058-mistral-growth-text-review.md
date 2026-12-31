@@ -8,7 +8,7 @@ remain mandatory. Holdout rows never enter review packets or selection.
 No synthesis, model work, generation, publication, or release is in scope.
 
 The inputs use the draft procedure from [PR #60](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/60)
-at `55d9d27469a126cb7a64e1691ab51b77ccc46d96), the delegated review policy
+at `55d9d27469a126cb7a64e1691ab51b77ccc46d96`, the delegated review policy
 from [PR #62](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/62) at
 `a7768b1974af76e3b69683ae549ac89921e726f5`, and the protected corpus and
 exact-prefix procedure from [PR #63](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/63)
@@ -121,3 +121,45 @@ The new and joint checks use unmodified official enumeration and thresholds,
 both original gate indexes, and all applicable original review decisions.
 Only an exact pass on both scopes supports text admission. Private projections,
 review decisions, near-match records and packet text stay outside Git.
+
+## Pinned scale amendment and checkpoint watching
+
+The approved WO0057 scale amendment is pinned at
+`1f2bd261bce7b585f30f6d44be1a4ddbc903c048`. It keeps the frozen plan and
+pilot bytes, and uses `wo0057-sl-growth-prompt-v2` for later calls only.
+Its committed approval SHA-256 is
+`d9151aa5b586a4b5326aa68057db2d142a207c63c306169182917940ece96915`.
+The suffix SHA-256 is
+`d0ef01cccd07b3450735bc132c509a8fa7e2d772c032035ad02de2b2e4c6ee8b`.
+
+Before the first post-pilot screen, copy the exact committed approval under
+the private admission root. Each new packet first balances membership and
+then groups its chosen rows contiguously by original call, preserving the
+stable labels and exact utterances. Previously issued packets retain their
+original line numbers and digests.
+
+```bash
+scale_rev=1f2bd261bce7b585f30f6d44be1a4ddbc903c048
+git -C "$WO57_CHECKOUT" show "$scale_rev:docs/work-orders/0057-scale-approval.json" \
+  > "$ADMISSION/scale-approval.local.json"
+chmod 600 "$ADMISSION/scale-approval.local.json"
+
+for count in $(seq 128 128 1024); do
+  printf -v checkpoint 'checkpoint-%04d' "$count"
+  snap="$WO57_RUN/$checkpoint"
+  until test -s "$snap/snapshot.json"; do sleep 15; done
+  candidate_sha=$(jq -er '.["candidates.local.jsonl"]' "$snap/snapshot.json")
+  plan_sha=$(jq -er '.plan_sha256' "$snap/snapshot.json")
+  python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" screen \
+    "$snap/candidates.local.jsonl" --sha256 "$candidate_sha" \
+    --plan "$WO57_RUN/plan.local.json" --plan-sha256 "$plan_sha"
+  python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" packet --count 8 --size 176
+done
+```
+
+A blocked screen stops this loop and preserves the earlier ledger. If all
+remaining acceptance slots are reserved, wait for explicit decisions to
+free capacity before issuing more packets. Final canonical comparisons
+can run in separate private CPU processes after staging the same
+content-addressed prior inputs, final snapshot and packet ledger. GPU
+visibility stays disabled.
