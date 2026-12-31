@@ -764,7 +764,9 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
         "fidelity_audit_sha256_by_source": audits, "inputs": identities,
         "evaluation_inputs": eval_ids, "rounds": ROUNDS, "exposures": exposures,
         "optimizer_steps": exposures // BATCH, "plan_sha256": schedule_sha(plan),
-        "round_exposures": len(plan[0]),
+        "round_exposures": len(plan[0]), "runner_revision": git_head(ROOT),
+        "execution_identity_sha256": canonical_sha(identity),
+        "probe_sha256": file_sha256(args.output / "probe.local.json"),
     }
     reviewer = admission.get("reviewer", {})
     if (any(type(admission.get(key)) is not type(value) or admission[key] != value
@@ -866,6 +868,42 @@ def recover(args, torch, model, optimizer, *, lock_sha: str, round_length: int) 
     torch.cuda.set_rng_state(state["cuda_rng"], 0)
     return completed, state["history"]
 
+def build_run_lock(identity: dict, hardware: dict, plan: list, inputs: dict,
+                   eval_ids: dict, admission: dict, *, admission_sha: str, probe_sha: str,
+                   attempts: list[dict], probe_identity: dict) -> dict:
+    if admission["execution_identity_sha256"] != canonical_sha(identity):
+        raise ValueError("Admission is bound to another immutable runner/runtime")
+    if admission["plan_sha256"] != schedule_sha(plan):
+        raise ValueError("Exposure plan differs from the committed admission")
+    if not readiness_matches(probe_identity, identity):
+        raise ValueError("Readiness is stale or belongs to another execution identity")
+    if admission["probe_sha256"] != probe_sha:
+        raise ValueError("Readiness receipt differs from the committed admission")
+    if (len(plan) != ROUNDS or any(len(round_clips) != admission["round_exposures"] for round_clips in plan)
+            or sum(map(len, plan)) != admission["exposures"]
+            or admission["exposures"] != admission["optimizer_steps"] * BATCH):
+        raise ValueError("Exposure budget differs from the committed admission")
+    return {
+        **identity, "inputs": inputs, "evaluation_inputs": eval_ids,
+        "plan_sha256": admission["plan_sha256"], "admitted_runner_revision": admission["runner_revision"],
+        "admission_sha256": admission_sha, "probe_sha256": probe_sha,
+        "hardware": hardware, "physical_batch": select_probe_shape(attempts), "rounds": ROUNDS,
+        "exposures": admission["exposures"], "optimizer_steps": admission["optimizer_steps"],
+    }
+
+
+def plan_run_lock(args, identity: dict, plan: list, inputs: dict, eval_ids: dict,
+                  admission: dict, *, actual_hardware: dict | None = None) -> dict:
+    probe_path = args.output / "probe.local.json"
+    probe = read_json(probe_path)
+    if actual_hardware is not None and probe["hardware"] != actual_hardware:
+        raise ValueError("Training device differs from the verified readiness device")
+    return build_run_lock(
+        identity, probe["hardware"], plan, inputs, eval_ids, admission,
+        admission_sha=file_sha256(args.admission), probe_sha=file_sha256(probe_path),
+        attempts=probe["attempts"], probe_identity=probe["identity"],
+    )
+
 
 def train(args, torch, identity: dict, hardware: dict, plan: list, inputs: dict, eval_ids: dict, admission: dict):
     import numpy as np
@@ -876,18 +914,8 @@ def train(args, torch, identity: dict, hardware: dict, plan: list, inputs: dict,
         surface08_optimizer_parameter_groups, verify_surface08_optimizer_scope,
     )
 
-    probe_path = args.output / "probe.local.json"
-    report = read_json(probe_path)
-    if not readiness_matches(report["identity"], identity) or report["hardware"] != hardware:
-        raise ValueError("Readiness is stale or belongs to another device")
-    shape = select_probe_shape(report["attempts"])
-    plan_sha = schedule_sha(plan)
-    lock = {
-        **identity, "inputs": inputs, "evaluation_inputs": eval_ids, "plan_sha256": plan_sha,
-        "admission_sha256": file_sha256(args.admission), "probe_sha256": file_sha256(probe_path),
-        "hardware": hardware, "physical_batch": shape, "rounds": ROUNDS,
-        "exposures": admission["exposures"], "optimizer_steps": admission["optimizer_steps"],
-    }
+    lock = plan_run_lock(args, identity, plan, inputs, eval_ids, admission, actual_hardware=hardware)
+    shape = lock["physical_batch"]
     lock_sha = canonical_sha(lock)
     lock_path = args.output / "run-lock.local.json"
     final = args.output / "final.local.nemo"
@@ -1048,7 +1076,7 @@ def evaluate(args, recipe: dict, splits: dict, identities: dict, identity: dict)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("verify", "probe", "audit", "train", "evaluate"))
+    parser.add_argument("stage", choices=("verify", "check-lock", "probe", "audit", "train", "evaluate"))
     for name in ("output", "checkpoint", "eval-root", "nemo-root"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "membership", "selection", "original-review", "selected-review",
@@ -1063,11 +1091,11 @@ def main() -> None:
     args = parser.parse_args()
     if args.resume and args.stage != "train":
         parser.error("--resume is available for training only")
-    if args.stage in ("verify", "train", "evaluate") and not (
+    if args.stage in ("verify", "check-lock", "train", "evaluate") and not (
         args.gate_runs and args.synthetic_runs and args.holdout_text
     ):
         parser.error("Both original gate roots and the certified synthetic text are required")
-    if (args.stage in ("verify", "train") or args.stage == "audit" and args.audit_source == "v5") and not (
+    if (args.stage in ("verify", "check-lock", "train") or args.stage == "audit" and args.audit_source == "v5") and not (
         args.wo55_certificate and args.manifest and args.text and args.original_text
         and args.membership and args.selection and args.original_review and args.selected_review
         and args.text_validation
@@ -1075,9 +1103,9 @@ def main() -> None:
         parser.error("WO0055 certificate and exact private inputs are required")
     if args.stage == "audit" and (not args.audit_source or not args.mediaatlas_checkpoint):
         parser.error("Audit requires one source and the pinned local MediaAtlas checkpoint")
-    if args.stage == "train" and args.admission is None:
+    if args.stage in ("check-lock", "train") and args.admission is None:
         parser.error("A committed delegated admission decision is required")
-    if args.stage != "verify" and (args.approved_commit != git_head(ROOT) or not args.gpu_lock):
+    if args.stage not in ("verify", "check-lock") and (args.approved_commit != git_head(ROOT) or not args.gpu_lock):
         parser.error("GPU stages require an explicitly approved runner commit and the shared GPU lock")
     args.output = args.output.resolve()
     if args.output == ROOT or ROOT in args.output.parents:
@@ -1091,7 +1119,7 @@ def main() -> None:
         fcntl.flock(local_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         recipe = trusted_sources(args)
         identity = invocation_identity(args)
-        if args.stage in ("verify", "train", "evaluate"):
+        if args.stage in ("verify", "check-lock", "train", "evaluate"):
             splits, eval_ids, holdout = evaluation_inputs(args, recipe)
         if args.stage == "audit":
             if args.audit_source == "supplement":
@@ -1099,15 +1127,19 @@ def main() -> None:
             else:
                 clips, _, inputs = v5_inputs(args)
             external = mediaatlas_pin(args)
-        if args.stage in ("verify", "train"):
+        if args.stage in ("verify", "check-lock", "train"):
             base, supplement, inputs = training_inputs(args, holdout)
             plan = exposure_plan(base, supplement)
         if args.stage == "verify":
             print(f"CPU verification passed. Planned exposures: {sum(map(len, plan))}.")
             print(f"Exposure plan SHA-256: {schedule_sha(plan)}")
             return
-        if args.stage == "train":
+        if args.stage in ("check-lock", "train"):
             admission = check_admission(args, inputs, eval_ids, plan, identity, {"v5": base, "supplement": supplement})
+            candidate = plan_run_lock(args, identity, plan, inputs, eval_ids, admission)
+            if args.stage == "check-lock":
+                print(f"CPU lock verification passed. Run lock SHA-256: {canonical_sha(candidate)}")
+                return
         # Hold the same lock coordinated with WO0055 before any CUDA query.
         with args.gpu_lock.open("r+") as device_lock:
             fcntl.flock(device_lock, fcntl.LOCK_EX)

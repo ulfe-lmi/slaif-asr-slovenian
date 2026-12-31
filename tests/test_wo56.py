@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import sys
 import subprocess
+from contextlib import redirect_stdout
 import tempfile
 import unittest
 import wave
@@ -18,9 +20,10 @@ from controlled_synthetic_inputs import (
     Clip, VOICES, audit_sample, check_holdout_independence, exposure_plan,
     read_clips, select_probe_shape, verify_projection,
 )
+import run_wo56
 from run_wo56 import (
     BASE_SHA, EVAL_REV, GATES, NEMO_REV, PRE_AUDIT_PROBE_COMMIT, RATES, ROOT, RUNNER_FILES,
-    fidelity_review_rows, readiness_matches, recover, save_recovery, verified_base_report,
+    build_run_lock, fidelity_review_rows, readiness_matches, recover, save_recovery, schedule_sha, verified_base_report,
 )
 from controlled_synthetic_inputs import canonical_sha
 
@@ -99,6 +102,63 @@ class ExposureTests(unittest.TestCase):
         check_holdout_independence(training, holdout)
         with self.assertRaises(ValueError):
             check_holdout_independence(training, [{"target_text": "DANES DEŽUJE!"}])
+
+
+class RunLockTests(unittest.TestCase):
+    def test_lock_requires_identical_admitted_runner_probe_and_exposure_order(self):
+        plan = [[fixture_clip(f"test-{r}-{i}", "F1", 1) for i in range(8)] for r in range(8)]
+        identity = {"runner_sha256": "immutable", "platform": "cpu-fixture"}
+        admission = {
+            "execution_identity_sha256": canonical_sha(identity), "plan_sha256": schedule_sha(plan),
+            "runner_revision": "committed", "round_exposures": 8, "exposures": 64,
+            "optimizer_steps": 8, "probe_sha256": "probe",
+        }
+        attempts = [{"batch": 2, "status": "PASSED", "recovery_verified": True}]
+
+        def build(runtime=identity, exposures=plan, probe="probe"):
+            return build_run_lock(runtime, {"gpu": "fixture"}, exposures, {"v5": "fixture"},
+                                  {"gate": "fixture"}, admission, admission_sha="admission",
+                                  probe_sha=probe, attempts=attempts, probe_identity=identity)
+
+        self.assertEqual(build(), build())
+        self.assertEqual(build()["admitted_runner_revision"], "committed")
+        self.assertEqual(build()["physical_batch"], 2)
+        with self.assertRaisesRegex(ValueError, "another immutable runner"):
+            build(runtime={**identity, "runner_sha256": "changed"})
+        with self.assertRaisesRegex(ValueError, "Exposure plan differs"):
+            build(exposures=plan[::-1])
+        with self.assertRaisesRegex(ValueError, "Readiness receipt differs"):
+            build(probe="different")
+
+    def test_cpu_lock_command_never_enters_gpu_runtime_or_training(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            paths = (
+                "--output", "--checkpoint", "--eval-root", "--nemo-root", "--gate-runs",
+                "--synthetic-runs", "--holdout-text", "--wo55-certificate", "--manifest",
+                "--text", "--original-text", "--membership", "--selection", "--original-review",
+                "--selected-review", "--text-validation", "--admission",
+            )
+            argv = ["run_wo56.py", "check-lock"]
+            for arg in paths:
+                argv += [arg, str(directory)]
+            with patch.object(sys, "argv", argv), patch.multiple(
+                run_wo56, trusted_sources=unittest.mock.DEFAULT,
+                invocation_identity=unittest.mock.DEFAULT, evaluation_inputs=unittest.mock.DEFAULT,
+                training_inputs=unittest.mock.DEFAULT, check_admission=unittest.mock.DEFAULT,
+                exposure_plan=unittest.mock.DEFAULT, plan_run_lock=unittest.mock.DEFAULT,
+                gpu_runtime=unittest.mock.DEFAULT, train=unittest.mock.DEFAULT,
+            ) as calls, redirect_stdout(io.StringIO()) as output:
+                calls["evaluation_inputs"].return_value = ({}, {}, [])
+                calls["training_inputs"].return_value = ([], [], {"projection": {"projected_rows": 32_000}})
+                calls["plan_run_lock"].return_value = {"candidate": "locked"}
+                run_wo56.main()
+                self.assertIn(canonical_sha({"candidate": "locked"}), output.getvalue())
+                calls["check_admission"].assert_called_once()
+                calls["plan_run_lock"].assert_called_once()
+                calls["gpu_runtime"].assert_not_called()
+                calls["train"].assert_not_called()
+                self.assertFalse((directory / "run-lock.local.json").exists())
 
 
 class FidelityTests(unittest.TestCase):

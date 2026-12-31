@@ -85,7 +85,14 @@ disjointness from v5. Include the certified paired F5 and M5 views when
 available and verify both before including them. Bind these inputs, the OTF
 profile and code revisions, training settings, ordered exposures, hardware,
 software, the probe result and the batch shape in a private immutable run lock
-before step one.
+before step one. The delegated admission must pin the immutable runner
+revision, execution identity hash, probe receipt hash, and exact exposure
+plan. Use the runner's `check-lock` stage on CPU to recompute the lock with
+the admitted artifacts and probe receipt. It neither claims the run nor
+opens the GPU lock. Training must reproduce that candidate lock against the
+actual device before its first update. Use the admitted runner revision from
+a detached checkout for recovery. Store the admission in a separate
+committed evidence checkout so adding evidence cannot move the runner.
 
 ## Runtime and execution
 
