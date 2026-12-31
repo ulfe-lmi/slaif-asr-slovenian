@@ -122,6 +122,12 @@ The repository will not own:
    proven `prompt_kernel`, while the frontend and prompt identity remain
    frozen. It is not general full-encoder authorization and does not authorize
    prompt identity changes, Surface09, or full-model training.
+   ADR 0010 and Work Order 0056 separately authorize exactly one fixed-schedule
+   Surface08 synthetic diagnostic on the certified WO0055 input plan, with
+   only the RNNT decoder, RNNT joint, 24 encoder blocks and proven
+   `prompt_kernel` trainable. Frontend, prompt identity and tokenizer stay
+   frozen. The human lead must approve the input plan and execution. This
+   diagnostic leaves `accepted_parent=none`.
 7. **Real speech decides checkpoint acceptance.**
    - Synthetic improvement alone is insufficient.
    - Real Slovenian acoustic data is validation-only and must not be used for

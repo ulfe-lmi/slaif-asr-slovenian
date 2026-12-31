@@ -1,4 +1,4 @@
-# Work Order 0056 — Fixed Scale8000 decoder and joint diagnostic
+# Work Order 0056 — One fixed-schedule Surface08 synthetic diagnostic
 
 Status: `DIAGNOSTIC_ONLY`. The human lead approved protocol implementation on
 2026-12-31. A separate review is required before invoking the GPU readiness
@@ -12,22 +12,40 @@ storage. The accepted parent remains `none`.
   revision `3fc30f3e2ae5d78d462441f3ce89dda694f89bd7`, SHA-256
   `210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74`.
   Use NeMo `8044a3924bfcfe8ef71d792bb73bf274fe853575`.
-- Train exactly 24,395,808 decoder and joint parameters with audio-conditioned
-  RNNT loss. Keep all other modules in evaluation mode and all buffers fixed.
-  Disable SpecAugment. Check frozen tensor and buffer bytes against the base.
-- AdamW with learning rate 0.001, betas 0.9 and 0.999, epsilon 1e-8, zero
+- Train exactly 633,400,352 parameters under [ADR 0010](../adr/0010-wo0056-surface08.md).
+  The four groups are RNNT decoder (14,940,160), RNNT joint (9,455,648),
+  encoder layers 0–23 (604,545,024), and the proven `prompt_kernel`
+  (4,459,520). Keep the preprocessor and encoder modules outside the 24
+  blocks in evaluation mode. The authorized blocks, decoder, joint, and
+  fusion bridge use Experiment 0031 training-mode semantics. Check every
+  parameter and buffer against the base. Allow running-statistic changes
+  only under the authorized modules and account for them separately.
+  Preserve prompt identity and tokenizer configuration.
+- AdamW with Experiment 0031 learning rates of 5e-4 for each of decoder
+  and joint, 5e-6 for all encoder layers, and 5e-5 for fusion. Use betas
+  0.9 and 0.999, epsilon 1e-8, zero
   weight decay, seed 1234, FP32, TF32 disabled, no scheduler or clipping.
-- Effective batch eight. Probe physical batch eight first, followed by four,
-  two and one only on CUDA OOM. Divide the sum of utterance losses by eight
+- Effective batch eight. Probe physical batch two with four accumulation
+  steps as in Experiment 0031. Fall back to one with eight accumulation steps
+  only on CUDA OOM. Divide the sum of utterance losses by eight
   across the full accumulation group. Lock the passing physical batch before
   training. A training-time OOM fails the run. This diagnostic makes no
   minibatch equivalence claim.
 - Consume both verified WO0055 waves once, four rounds per wave. Each round
-  has 16,000 exposures and 2,000 optimizer steps. Eight rounds total 128,000
-  exposures and 16,000 steps. Keep only the final checkpoint. Failed or
+  has 16,000 v5 exposures. If the optional supplement qualifies, mix in 792
+  exposures per round (one per supplement text). Select the first 792 of
+  the 794 approved originals by ascending SHA-256 of UTF-8
+  `wo55:<candidate_id>`. Require each selected original in all eight voices
+  with four per wave. Require separate manifests and admission evidence for
+  the supplement, internal TTS and ASR training rights as confirmed by the
+  human lead, and joint text, family, protected-overlap and audio admission.
+  Lock exactly one plan in the committed WO0056 admission certificate:
+  128,000 exposures and 16,000 steps for v5 only, or 134,336 exposures and
+  16,792 steps with the supplement. A failed or unavailable supplement can
+  be excluded only before that certificate is issued. Keep only the final checkpoint. Failed or
   interrupted training requires a fresh run from the untouched base.
 - Shuffle wave membership deterministically using seed 1234. For each round,
-  sort locally by duration after membership is fixed, form balanced-length
+  sort locally each mixed round by duration after membership is fixed, form similar-length
   groups of eight, shuffle groups and shuffle within groups. Use the standard
   transcript-preserving eleven-profile OTF path from PR #54 at
   `a7597b683530bdf0307756610730aafd79d0e479`. Each exposure has a fixed
@@ -78,3 +96,21 @@ confers no training eligibility, checkpoint acceptance or release approval.
 Run the focused CPU tests, tracked Python compilation, repository hygiene and
 Git whitespace checks. GPU readiness and the full run have separate evidence
 and must remain unrun until authorized. Report missing data as blocked.
+
+## Pretraining fidelity audit
+
+WO0055 Stage 9 certifies audio admission only. Its expected certificate declares
+internal diagnostic scope, `training_authorized=false`, `training_eligible=false`
+and `pronunciation_review=PENDING`. Verify its final schema against the supplied
+certificate before training.
+
+Run the frozen untouched base on 256 synthetic clips per admitted source, selected
+before scoring with eight clips per voice and source duration quartile. Use the same normalizer
+and cache-aware evaluator as the final replay. Rank normalized WER and flag
+normalized empties for listening. The baseline's own recognition errors can
+also cause mismatches. Produce an anonymous private listening index with audio
+links and no text in console logs. The audit never selects, replaces or
+drops training rows. The human lead reviews the audit and records a separate
+committed privacy-safe WO0056 admission certificate binding the exact WO0055
+certificate, data identities, audit results and pronunciation/fidelity decision
+to authorization for this diagnostic. Keep training eligibility false.
