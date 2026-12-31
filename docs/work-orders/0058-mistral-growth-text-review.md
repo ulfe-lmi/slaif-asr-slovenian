@@ -97,8 +97,11 @@ python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" record \
   --reviewer-type "$REVIEWER_TYPE" --reviewer "$REVIEWER_IDENTITY" --date "$REVIEW_DATE"
 ```
 
-Screen each later snapshot with its receipt digest and the same plan, omitting
-`--pilot`. Then issue further waves as capacity allows. The workflow never
+Screen `pilot-snapshot/` first, followed by `checkpoint-0128/`,
+`checkpoint-0256/` through `checkpoint-1024/`. Use each published directory’s
+`candidates.local.jsonl`, receipt digest and the same plan, omitting `--pilot`
+for later checkpoints. Verify each manifest is a byte-for-byte extension of its
+predecessor. Then issue further waves as capacity allows. The workflow never
 reissues an already packeted row. Shortfalls do not authorize generation or
 backfill. The pilot informs whether the 10,240 requested lines are enough.
 The planning yield is 40%, and any expansion estimate must use observed

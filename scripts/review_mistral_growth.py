@@ -232,9 +232,20 @@ def current(root):
 
 
 def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
+    folder = source.parent
+    if (source.name != "candidates.local.jsonl"
+            or (folder.name != "pilot-snapshot" if pilot else not re.fullmatch(r"checkpoint-\d{4}", folder.name))):
+        raise ValueError("Use a published immutable WO0057 snapshot")
+    receipt_path = folder / "snapshot.json"
+    receipt = dq.load_json(receipt_path)
+    aggregate = folder / "generation.aggregate.json"
     raw = source.read_bytes()
-    if digest_line(raw) != expected_sha or not raw.endswith(b"\n"):
+    if (digest_line(raw) != expected_sha or not raw.endswith(b"\n")
+            or receipt[source.name] != expected_sha or receipt["plan_sha256"] != plan_sha
+            or receipt[aggregate.name] != dq.sha256_file(aggregate)):
         raise ValueError("Snapshot unstable or does not match the generator receipt")
+    if dq.load_json(aggregate)["manifest_sha256"] != expected_sha:
+        raise ValueError("Generator aggregate does not bind candidate bytes")
     rows = read_rows(raw)
     plan_bytes = plan_path.read_bytes()
     if digest_line(plan_bytes) != plan_sha:
@@ -252,7 +263,8 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         raise ValueError("Snapshot outside WO0057 bounds")
     if (root / "screen.local.json").exists():
         state, old = current(root)
-        if plan_sha != state["plan_sha256"] or any(
+        previous = root / "snapshots" / f"{state['source_sha256']}.local.jsonl"
+        if plan_sha != state["plan_sha256"] or not raw.startswith(previous.read_bytes()) or any(
             key not in rows or rows[key][1] != line for key, (_, line) in old.items()
         ):
             raise ValueError("An earlier original was altered or removed")
@@ -363,6 +375,7 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
                               and len(dq.surface_form(rows[key][0]["target_text"]).split()) <= 11 for key in kept)
     dq.atomic_write_json(root / "screen.local.json", {
         "source_sha256": expected_sha, "plan_sha256": plan_sha, "labels": labels,
+        "snapshot_receipt_sha256": dq.sha256_file(receipt_path), "snapshot_name": folder.name,
         "pilot_ids": sorted(pilot_ids), "eligible": kept, "excluded": rejects,
     })
     dq.atomic_write_json(root / "screen.aggregate.json", {
@@ -546,7 +559,7 @@ def record_packet(root, args):
 
 def validate(root, scope, final_sha):
     state, rows = current(root)
-    if final_sha != state["source_sha256"]:
+    if final_sha != state["source_sha256"] or state["snapshot_name"] != "checkpoint-1024":
         raise ValueError("Review rows have not been reconciled to the final generation snapshot")
     _, _, prior, all_reviews, holdout_reviews, _ = verify_prior(root)
     ledger = decisions(root)
