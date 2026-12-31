@@ -68,10 +68,11 @@ storage. The accepted parent remains `none`.
 
 Use the verified WO0055 audio certificate, exact local manifests, and the
 original committed v5 text identity. Keep the original unchanged. Require
-a private JSON array of excluded candidate IDs and verify the projection as
-the original rows minus those exclusions without content edits. Hash the
-reviewed projection in its certified file order. Bind the original SHA-256, exclusion-list SHA-256, projected SHA-256 and
-reviewed size of 32,000 to the WO0055 certificate and the independently locked
+the private complete membership JSONL from the curated WO0055 selector and
+verify the projection as the original rows minus the excluded entries
+without content edits. Bind the original source hash, complete membership
+hash, original and selected human review digests, selector receipt, projected
+text hash and approved size of 32,000 to the curated WO0055 certificate and the independently locked
 WO0056 admission certificate. Require the projected corpus to pass the
 structural, protected-overlap and linguistic checks in a fresh standalone
 32,000-training-row and 96-holdout-row report. The original full v5 source

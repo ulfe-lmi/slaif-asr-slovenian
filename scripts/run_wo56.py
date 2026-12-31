@@ -143,15 +143,24 @@ def evaluation_inputs(args, recipe: dict) -> tuple[dict, dict, list[dict]]:
 
 def v5_inputs(args) -> tuple:
     primary = read_json(args.wo55_certificate)
-    count, projection = verify_projection(args.original_text, args.exclusions, args.text)
-    validate_wo55(primary, args.manifest, args.text_validation, projection)
+    count, projection = verify_projection(args.original_text, args.membership, args.text)
+    validate_wo55(primary, args.manifest, args.text_validation, projection, args.selection,
+                   args.original_review, args.selected_review)
     validate_text_receipt(read_json(args.text_validation), count, projection["projected_text_sha256"],
                           args.protected_index, primary["input_sha256"])
     base, originals = read_clips(args.manifest, args.text, rows=count)
+    original_reviews = {row["candidate_id"]: row for row in json_rows(args.original_review)}
+    selected_reviews = list(json_rows(args.selected_review))
+    if (len(selected_reviews) != count
+            or {row["candidate_id"] for row in selected_reviews} != {row["candidate_id"] for row in originals}
+            or any(row["outcome"] != "ACCEPT" or row != original_reviews.get(row["candidate_id"])
+                   for row in selected_reviews)):
+        raise ValueError("Curated review must be the unchanged original human approval subset")
     identities = {
         "wo55_certificate_sha256": file_sha256(args.wo55_certificate),
         "manifest_sha256": file_sha256(args.manifest), "projection": projection,
         "text_validation_sha256": file_sha256(args.text_validation),
+        "selection_sha256": file_sha256(args.selection), "selected_review_sha256": file_sha256(args.selected_review),
     }
     return base, originals, identities
 
@@ -264,6 +273,13 @@ def training_inputs(args, holdout: list[dict]) -> tuple:
             args.supplement_selected.read_bytes()
         ).hexdigest()
         combined_report = read_json(args.joint_validation)
+        primary_cert = read_json(args.wo55_certificate)
+        if (primary_cert["canonical_text_validation_sha256"]["joint"] != file_sha256(args.joint_validation)
+                or primary_cert.get("cross_bank_wav_digest_check") != "PASSED"
+                or primary_cert.get("supplement_manifest_sha256") != supplement_ids["supplement_manifest_sha256"]
+                or combined_report.get("corpus_id") != "wo0055-32000-joint-official"
+                or combined_report.get("repository_revision") != primary_cert["selector_revision"]):
+            raise ValueError("Curated and supplemental Stage 9 receipts do not certify the joint inputs")
         validate_text_receipt(combined_report, len(originals) + SUPPLEMENT_ROWS, combined,
                               args.protected_index, read_json(args.wo55_certificate)["input_sha256"])
         if combined_report["protected_indexes"] != read_json(args.text_validation)["protected_indexes"]:
@@ -1035,7 +1051,7 @@ def main() -> None:
     parser.add_argument("stage", choices=("verify", "probe", "audit", "train", "evaluate"))
     for name in ("output", "checkpoint", "eval-root", "nemo-root"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "exclusions",
+    for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "membership", "selection", "original-review", "selected-review",
                  "text-validation", "supplement-certificate", "supplement-text", "supplement-manifest",
                  "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock",
                  "mediaatlas-checkpoint"):
@@ -1053,7 +1069,8 @@ def main() -> None:
         parser.error("Both original gate roots and the certified synthetic text are required")
     if (args.stage in ("verify", "train") or args.stage == "audit" and args.audit_source == "v5") and not (
         args.wo55_certificate and args.manifest and args.text and args.original_text
-        and args.exclusions and args.text_validation
+        and args.membership and args.selection and args.original_review and args.selected_review
+        and args.text_validation
     ):
         parser.error("WO0055 certificate and exact private inputs are required")
     if args.stage == "audit" and (not args.audit_source or not args.mediaatlas_checkpoint):

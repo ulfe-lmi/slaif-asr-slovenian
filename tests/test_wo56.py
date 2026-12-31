@@ -184,8 +184,9 @@ class ProjectionTests(unittest.TestCase):
             original.write_text("".join(rows))
             selected = "".join(rows[::2])
             projected.write_text(selected)
-            omitted = [str(i) for i in range(1, 64, 2)]
-            excluded.write_text(json.dumps(omitted))
+            decisions = [{"candidate_id": str(i), "disposition": "EXCLUDED" if i % 2 else "SELECTED"}
+                         for i in range(64)]
+            excluded.write_text("".join(json.dumps(row) + "\n" for row in decisions))
             with patch("controlled_synthetic_inputs.ORIGINAL_ROWS", 64), patch(
                 "controlled_synthetic_inputs.PROJECTED_ROWS", 32,
             ), patch(
@@ -200,8 +201,9 @@ class ProjectionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Projected membership"):
                     verify_projection(original, excluded, projected)
                 projected.write_text(selected)
-                excluded.write_text(json.dumps(omitted + [omitted[0]]))
-                with self.assertRaisesRegex(ValueError, "repeated"):
+                with excluded.open("a") as stream:
+                    stream.write(json.dumps(decisions[0]) + "\n")
+                with self.assertRaisesRegex(ValueError, "one quarantine"):
                     verify_projection(original, excluded, projected)
 
 

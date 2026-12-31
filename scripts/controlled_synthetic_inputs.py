@@ -78,34 +78,33 @@ def committed_json(path: Path) -> dict:
     return json.loads(committed)
 
 
-def verify_projection(original: Path, exclusions: Path, text: Path) -> tuple[int, dict]:
+def verify_projection(original: Path, membership: Path, text: Path) -> tuple[int, dict]:
     if file_sha256(original) != CORPUS_SHA:
         raise ValueError("Original v5 source hash mismatch")
-    excluded = json.loads(exclusions.read_bytes())
-    if not isinstance(excluded, list) or any(type(key) is not str or not key for key in excluded):
-        raise ValueError("Exclusions must be an array of nonempty candidate IDs")
-    omitted = set(excluded)
-    if not omitted or len(omitted) != len(excluded):
-        raise ValueError("Missing or repeated quarantine identity")
     originals = list(json_rows(original))
     originals_by_id = {row["candidate_id"]: row for row in originals}
+    entries = list(json_rows(membership))
+    dispositions = {row["candidate_id"]: row["disposition"] for row in entries}
     if (len(originals) != ORIGINAL_ROWS or len(originals_by_id) != ORIGINAL_ROWS
-            or not omitted <= originals_by_id.keys()):
-        raise ValueError("Exclusions are outside the original approved v5 membership")
+            or len(entries) != ORIGINAL_ROWS or dispositions.keys() != originals_by_id.keys()
+            or set(dispositions.values()) != {"SELECTED", "EXCLUDED"}):
+        raise ValueError("Membership must give one quarantine/selection decision per original")
+    reviewed = {key for key, decision in dispositions.items() if decision == "SELECTED"}
     projected = list(json_rows(text))
     retained_ids = {row["candidate_id"] for row in projected}
-    count = len(originals_by_id) - len(omitted)
-    if (count != PROJECTED_ROWS or len(projected) != count
-            or retained_ids != originals_by_id.keys() - omitted
+    count = len(reviewed)
+    if (count != PROJECTED_ROWS or len(projected) != count or retained_ids != reviewed
             or any(row != originals_by_id[row["candidate_id"]] for row in projected)):
         raise ValueError("Projected membership, content or size differs from the original minus exclusions")
+    if any(row["disposition"] == "SELECTED" and "blind_review" in row.get("reasons", []) for row in entries):
+        raise ValueError("Projection retains a quarantined blind-review row")
     projected_sha = file_sha256(text)
-    return count, {"original_text_sha256": CORPUS_SHA, "exclusion_sha256": file_sha256(exclusions),
+    return count, {"original_text_sha256": CORPUS_SHA, "membership_sha256": file_sha256(membership),
                    "projected_text_sha256": projected_sha, "projected_rows": count}
 
 
-def validate_wo55(certificate: dict, manifest: Path, text_validation: Path,
-                   projection: dict) -> None:
+def validate_wo55(certificate: dict, manifest: Path, text_validation: Path, projection: dict,
+                   selection: Path, original_review: Path, selected_review: Path) -> None:
     required = {
         "schema_version": "1.0", "work_order": "0055", "scope": "DIAGNOSTIC_ONLY",
         "audio_status": "STAGE9_PASSED", "training_work_order": "0056",
@@ -117,30 +116,41 @@ def validate_wo55(certificate: dict, manifest: Path, text_validation: Path,
         raise ValueError("Unexpected WO0055 certificate status")
     if certificate.get("stage9", {}).get("status") != "PASSED" or certificate["stage9"].get("outlier_count") != 0:
         raise ValueError("Missing WO0055 Stage 9 evidence")
+    expected_review = "074445cd15911e78c2f14106df951cef395d903927d5948c5ce30afef82d9551"
     count = projection["projected_rows"]
-    if certificate.get("projection") != projection:
-        raise ValueError("WO0055 certificate does not bind the reviewed projection")
-    if (certificate.get("semantic_rows"), certificate.get("holdout_rows"), certificate.get("audio_rows"),
-            certificate.get("clips_per_wave")) != (count, 96, 4 * count, 2 * count):
-        raise ValueError("Unexpected WO0055 cardinality")
+    choice = json.loads(selection.read_bytes())
+    selection_sha = file_sha256(selection)
+    selected_review_sha = file_sha256(selected_review)
+    if (certificate["input_sha256"].get("fixed-combined-training-text.local.jsonl") != CORPUS_SHA
+            or certificate["input_sha256"].get("whole-file-text-decisions.local.jsonl") != expected_review
+            or file_sha256(original_review) != expected_review
+            or choice.get("original_review_sha256") != expected_review
+            or choice.get("source_sha256") != CORPUS_SHA
+            or certificate.get("selection_sha256") != selection_sha
+            or certificate.get("selected_sha256") != projection["projected_text_sha256"]
+            or choice.get("selected-training.local.jsonl_sha256") != projection["projected_text_sha256"]
+            or certificate.get("membership_sha256") != projection["membership_sha256"]
+            or choice.get("membership_sha256") != projection["membership_sha256"]
+            or certificate.get("selected_human_review_sha256") != selected_review_sha
+            or choice.get("original-reviews-subset.local.jsonl_sha256") != selected_review_sha
+            or certificate.get("selector_revision") != choice.get("selector_revision")
+            or choice.get("viable_selected_rows") != count
+            or (certificate.get("semantic_rows"), certificate.get("holdout_rows"), certificate.get("audio_rows"),
+                certificate.get("clips_per_wave")) != (count, 96, 4 * count, 2 * count)):
+        raise ValueError("WO0055 certificate does not bind the unchanged curated text and reviews")
     report = json.loads(text_validation.read_bytes())
-    checks = report.get("checks", {})
-    if (report.get("final_text_status") != "TEXT_ACCEPTED"
-            or report.get("row_counts") != {"selected_training": count, "synthetic_holdout": 96}
-            or report.get("input_partition_byte_hashes", {}).get("selected_training") != projection["projected_text_sha256"]
-            or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": count + 96}
-            or not checks or any(status != "PASSED" for status in checks.values())
-            or checks != certificate.get("text_checks")
-            or report.get("repository_revision") != certificate.get("text_validation_revision")):
-        raise ValueError("WO0055 text validation failed")
-    for field in ("repository_revision", "model_revision", "asset_tree_sha256"):
+    if (report.get("corpus_id") != "wo0055-32000-base-official"
+            or report.get("repository_revision") != certificate["selector_revision"]
+            or certificate["canonical_text_validation_sha256"].get("base") != file_sha256(text_validation)
+            or certificate["canonical_text_validation_sha256"].get("joint") is None
+            or certificate.get("text_validation_sha256") != file_sha256(text_validation)
+            or file_sha256(manifest) != certificate.get("manifest_sha256")):
+        raise ValueError("WO0055 source or manifest hash mismatch")
+    for field in ("repository_revision", "selector_revision", "model_revision", "asset_tree_sha256"):
         value = certificate.get(field)
         length = 64 if field.endswith("sha256") else 40
         if not isinstance(value, str) or len(value) != length or any(c not in "0123456789abcdef" for c in value):
             raise ValueError("Missing WO0055 revision or asset identity")
-    if (file_sha256(manifest) != certificate.get("manifest_sha256")
-            or file_sha256(text_validation) != certificate.get("text_validation_sha256")):
-        raise ValueError("WO0055 source or manifest hash mismatch")
 
 
 def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS, supplemental: bool = False) -> tuple[list[Clip], list[dict]]:
