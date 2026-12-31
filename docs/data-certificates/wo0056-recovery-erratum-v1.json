@@ -1,0 +1,56 @@
+{
+  "accepted_parent": "none",
+  "admission_sha256": "540413c26e21450c548e3802fd613f017829f9a4e887f06475d10a22f651b740",
+  "completed_round": 0,
+  "envelope_evidence": {
+    "distinct_targets_checked": 32792,
+    "exposures_checked": 134336,
+    "max_transformed_frames_bound": 327497,
+    "observed_max_target_tokens": 131,
+    "old_envelope_violating_exposures": 6,
+    "probe_peak_allocated_mib": 14590.2,
+    "probe_recovered_model_optimizer_rng_and_buffers": true
+  },
+  "envelope_proof_sha256": "f882699c5a0a9b8cf4328148bdbd3347d5a372cb6f6857c46fa98d929e38c30d",
+  "fresh_probe_sha256": "b91acdb0ee85591daec8681c4eb1e584c4d12e8cf5eb253b864f12a21a952ef0",
+  "max_samples": 336000,
+  "max_tokens": 131,
+  "original_checkpoint_sha256": "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74",
+  "original_claim_sha256": "ccdcba97f56fda58f0d6367f707afc10ec239e61c0151c48e2e14ecba40568bb",
+  "original_failure": {
+    "discarded_partial_work": "Round 1 partial work did not enter a complete recovery state. Step 500 is the last persisted progress counter. The guard reproduction places the failure before optimizer step 528.",
+    "exception_type": "ValueError",
+    "last_observed_logged_step": 500,
+    "optimizer_steps_before_failed_step_inferred_from_schedule": 527,
+    "optimizer_steps_retained": 0,
+    "reproduced_guard_failure": {
+      "message": "Prepared batch outside the readiness envelope",
+      "microbatch_in_round": 2112,
+      "round": 1,
+      "step_in_round": 528,
+      "target_tokens": [
+        131,
+        107
+      ]
+    },
+    "supervisor_status": "TRAIN_FAILED"
+  },
+  "original_lock_file_sha256": "043fe66537307d516c639997d69206461244a9596871899ee694af8e5968d177",
+  "original_progress_sha256": "fa96609d668391ba9ba37aa656d224c784cee2377b288a59b600dabdbef35685",
+  "original_recovery_marker_sha256": "b63532210d7f6aafc3b1ddf099c1c2d3638745034c221e6e062abb8b5c4010ef",
+  "original_recovery_state_sha256": "a1a82a733c2c3693ffc23b772e570d5fa19ff90d3c0531a8d53e034904b41931",
+  "original_training_log_sha256": "3080dee383e414e512273d515ce0bf4fcac59905e55490db38c37b938d405493",
+  "parent_lock_sha256": "4a2def9a81e6cb1aa6ce4624143178768d10614c6992f244ff5511eae83c6be1",
+  "parent_runner_revision": "103299605c579d006c757aea26cf0af0c1078d09",
+  "physical_batch": 2,
+  "plan_sha256": "f7ed040f1791620e08e67b2fa78654cdcf98b4489ed506edd85134c1f6c9f6bd",
+  "repaired_execution_identity_sha256": "730ac8e0b33a090963010432aaaa6507dfbdd75b798438b56af64841285de4e4",
+  "repaired_runner_revision": "d65f50fdbdf9f334294079c45f2288b15b89ab87",
+  "resume_authorized": false,
+  "review_status": "PENDING_STRATEGIC_REVIEW",
+  "schema_version": "wo0056-recovery-erratum-v1",
+  "scope": "Resume only this run from its exact original complete round-0 model, optimizer and RNG state after explicit strategic review. Immutable parent lock. No changed training inputs, settings, schedule or tokenizer. No second diagnostic.",
+  "status": "DIAGNOSTIC_ONLY",
+  "training_eligible": false,
+  "work_order": "0056"
+}
