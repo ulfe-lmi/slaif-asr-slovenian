@@ -1,0 +1,29 @@
+{
+  "work_order": "0054",
+  "date": "2026-12-31",
+  "corpus_id": "sl-mistral-expanded-v1",
+  "original_rows": 1504,
+  "original_sha256": "9f0651c2f9809d80c29cc31ca32affc0d3d4817450ffeba3a192dd76a8a7e782",
+  "reviewer": {"type": "AI", "model_and_effort": "GPT-6.3 Astra high"},
+  "linguistically_approved_unchanged": 794,
+  "human_approved_candidate_rows": 0,
+  "other_advisory_recommendations": {"check_label": 204, "revise": 155, "set_aside": 351},
+  "other_rows_outside_approval": 710,
+  "independent_human_reviewed_holdout_rows": 96,
+  "validator": {
+    "repository_revision": "7fd3594041b13443d202262562b260d64dc8902d",
+    "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+    "report_sha256": "4be6e57397b43b1e7a4a50f062abc143c6db512e2904284b53424da47f6b8bcb",
+    "machine_text_status": "TEXT_ACCEPTED",
+    "exit_code": 0,
+    "decisions_supplied": 890,
+    "protected_overlaps": 0,
+    "cross_partition_overlaps": 0,
+    "fuzzy_pairs_requiring_review": 0
+  },
+  "licensing": "unverified-local-review-only",
+  "project_admission": "PENDING_RIGHTS_AND_PROJECT_GATES",
+  "tts_authorized": false,
+  "training_authorized": false,
+  "used_by_wo0055": false
+}
