@@ -29,8 +29,8 @@ def fixture_clip(key: str, voice: str, wave_index: int, duration: float = 1) -> 
 class ExposureTests(unittest.TestCase):
     def setUp(self):
         self.base = [
-            fixture_clip(str(i), VOICES[(i + wave_index) % 8], wave_index, 1 + i / 32)
-            for wave_index in (1, 2) for i in range(32)
+            fixture_clip(str(i), f"{gender}{(i + wave_index) % 4 + 1}", wave_index, 1 + i / 16)
+            for wave_index in (1, 2) for i in range(16) for gender in "FM"
         ]
 
     def test_wave_schedule_independent_of_manifest_order(self):
@@ -39,6 +39,21 @@ class ExposureTests(unittest.TestCase):
         self.assertEqual([len(batch) for batch in plan], [8] * 8)
         self.assertEqual(set(sum(plan, [])), set(self.base))
         self.assertEqual([batch[0].wave for batch in plan], [1] * 4 + [2] * 4)
+        self.assertTrue(all(len({clip.key for clip in batch}) == 8 for batch in plan))
+
+    def test_rejects_repeated_gender_pair_even_when_wave_cardinality_matches(self):
+        changed = list(self.base)
+        first = changed[0]
+        changed[0] = fixture_clip(first.key, "M4", first.wave)
+        with self.assertRaisesRegex(ValueError, "pairing"):
+            exposure_plan(changed, round_size=8)
+
+    def test_fixed_step_budget_with_or_without_supplement(self):
+        from controlled_synthetic_inputs import BATCH, PROJECTED_ROWS, ROUNDS, ROUND_SIZE, SUPPLEMENT_ROWS
+
+        self.assertEqual(PROJECTED_ROWS * 4, ROUND_SIZE * ROUNDS)
+        self.assertEqual((ROUND_SIZE * ROUNDS) // BATCH, 16_000)
+        self.assertEqual(((ROUND_SIZE + SUPPLEMENT_ROWS) * ROUNDS) // BATCH, 16_792)
 
     def test_supplement_spreads_every_text_across_all_rounds(self):
         supplement = [
@@ -138,6 +153,8 @@ class ProjectionTests(unittest.TestCase):
             omitted = [str(i) for i in range(1, 64, 2)]
             excluded.write_text(json.dumps(omitted))
             with patch("controlled_synthetic_inputs.ORIGINAL_ROWS", 64), patch(
+                "controlled_synthetic_inputs.PROJECTED_ROWS", 32,
+            ), patch(
                 "controlled_synthetic_inputs.CORPUS_SHA", hashlib.sha256(original.read_bytes()).hexdigest(),
             ):
                 count, projection = verify_projection(original, excluded, projected)

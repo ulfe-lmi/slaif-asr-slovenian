@@ -22,6 +22,7 @@ PROFILE_SHA = "ee93dce63a0b5f47b4bc2426d932fe04ccc4a161e13d40349578afabe4fdce40"
 VOICES = tuple(f"{gender}{number}" for gender in "FM" for number in range(1, 5))
 SEED = 1234
 ORIGINAL_ROWS = 64_000
+PROJECTED_ROWS = 32_000
 ROUNDS = 8
 ROUND_SIZE = 16_000
 BATCH = 8
@@ -93,7 +94,7 @@ def verify_projection(original: Path, exclusions: Path, text: Path) -> tuple[int
     retained = b"".join(line for line, key in zip(originals, ids, strict=True) if key not in omitted)
     count = len(ids) - len(omitted)
     projected_sha = hashlib.sha256(retained).hexdigest()
-    if not count or count % 32 or file_sha256(text) != projected_sha:
+    if count != PROJECTED_ROWS or file_sha256(text) != projected_sha:
         raise ValueError("Projected membership, bytes or size differ from the original minus exclusions")
     return count, {"original_text_sha256": CORPUS_SHA, "exclusion_sha256": file_sha256(exclusions),
                    "projected_text_sha256": projected_sha, "projected_rows": count}
@@ -116,7 +117,7 @@ def validate_wo55(certificate: dict, manifest: Path, text_validation: Path,
     if certificate.get("projection") != projection:
         raise ValueError("WO0055 certificate does not bind the reviewed projection")
     if (certificate.get("semantic_rows"), certificate.get("holdout_rows"), certificate.get("audio_rows"),
-            certificate.get("clips_per_wave")) != (count, 96, 2 * count, count):
+            certificate.get("clips_per_wave")) != (count, 96, 4 * count, 2 * count):
         raise ValueError("Unexpected WO0055 cardinality")
     report = json.loads(text_validation.read_bytes())
     checks = report.get("checks", {})
@@ -138,7 +139,7 @@ def validate_wo55(certificate: dict, manifest: Path, text_validation: Path,
         raise ValueError("WO0055 source or manifest hash mismatch")
 
 
-def read_clips(manifest: Path, text: Path, *, rows: int = 64_000, supplemental: bool = False) -> tuple[list[Clip], list[dict]]:
+def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS, supplemental: bool = False) -> tuple[list[Clip], list[dict]]:
     originals = list(json_rows(text))
     by_key = {row["candidate_id"]: row for row in originals}
     if supplemental:
@@ -150,7 +151,7 @@ def read_clips(manifest: Path, text: Path, *, rows: int = 64_000, supplemental: 
     if len(originals) != rows or len(by_key) != rows:
         raise ValueError("Invalid v5 text membership")
     waves: dict[tuple[str, int], set[str]] = {}
-    per_wave = 4 if supplemental else 1
+    per_wave = 4 if supplemental else 2
     balance: Counter = Counter()
     seen_audio: set[Path] = set()
     seen_hashes: set[str] = set()
@@ -193,10 +194,13 @@ def read_clips(manifest: Path, text: Path, *, rows: int = 64_000, supplemental: 
         clips.append(Clip(key, voice, wave, path, info.sha256, row["text"], duration, native_sha))
     if len(clips) != 2 * per_wave * rows or any(
         len(waves.get((key, 1), ())) != per_wave or len(waves.get((key, 2), ())) != per_wave
-        or waves[key, 1] & waves[key, 2] for key in by_key
+        or waves[key, 1] & waves[key, 2]
+        or (not supplemental and any({style[0] for style in waves[key, wave]} != {"F", "M"}
+                                     for wave in (1, 2)))
+        for key in by_key
     ):
         raise ValueError("Expected two complete waves with distinct voices")
-    expected = {(wave, voice): rows if supplemental else rows // len(VOICES)
+    expected = {(wave, voice): rows if supplemental else 2 * rows // len(VOICES)
                 for wave in (1, 2) for voice in VOICES
                 if not supplemental or voice[0] == ("F" if wave == 1 else "M")}
     if balance != Counter(expected):
@@ -234,13 +238,28 @@ def exposure_plan(clips: list[Clip], supplement: list[Clip] = (), *, round_size:
             raise ValueError("Invalid supplemental exposure count")
     result = []
     for wave in (1, 2):
-        members = sorted((clip for clip in clips if clip.wave == wave), key=lambda clip: clip.key)
-        if len(members) != 4 * round_size:
-            raise ValueError("Invalid wave size")
-        random.Random(SEED + wave).shuffle(members)
-        for start in range(0, len(members), round_size):
-            ordered = sorted(members[start:start + round_size] + extras[len(result)],
-                             key=lambda clip: clip.duration)
+        pairs: dict[str, dict[str, Clip]] = {}
+        for clip in clips:
+            if clip.wave != wave:
+                continue
+            styles = pairs.setdefault(clip.key, {})
+            gender = clip.voice[0]
+            if gender not in {"F", "M"} or gender in styles:
+                raise ValueError("Invalid v5 female/male clip pairing")
+            styles[gender] = clip
+        if len(pairs) != 2 * round_size or any(pair.keys() != {"F", "M"} for pair in pairs.values()):
+            raise ValueError("Incomplete v5 wave")
+        keys = sorted(pairs)
+        random.Random(SEED + wave).shuffle(keys)
+        assignments: list[list[Clip]] = [[] for _ in range(4)]
+        for index, key in enumerate(keys):
+            slot = index // (round_size // 2)
+            assignments[slot].append(pairs[key]["F"])
+            assignments[(slot + 1) % 4].append(pairs[key]["M"])
+        for assigned in assignments:
+            if len(assigned) != round_size or len({clip.key for clip in assigned}) != round_size:
+                raise ValueError("A round repeats or omits v5 membership")
+            ordered = sorted(assigned + extras[len(result)], key=lambda clip: clip.duration)
             groups = [ordered[i:i + BATCH] for i in range(0, len(ordered), BATCH)]
             rng = random.Random(SEED + len(result))
             rng.shuffle(groups)

@@ -200,6 +200,8 @@ def training_inputs(args, holdout: list[dict]) -> tuple:
                     or report["protected_indexes"] != read_json(args.text_validation)["protected_indexes"]):
                 raise ValueError("Supplement collection text validation failed")
         check_holdout_independence(added, holdout)
+        if {c.key for c in base} & {c.key for c in supplement}:
+            raise ValueError("Supplement reuses a v5 candidate ID")
         if ({digest for c in base for digest in (c.sha, c.native_sha)}
                 & {digest for c in supplement for digest in (c.sha, c.native_sha)}):
             raise ValueError("Supplement native or final audio overlaps v5")
@@ -901,7 +903,7 @@ def main() -> None:
             splits, eval_ids, holdout = evaluation_inputs(args, recipe)
         if args.stage in ("verify", "audit", "train"):
             base, supplement, inputs = training_inputs(args, holdout)
-            plan = exposure_plan(base, supplement, round_size=inputs["projection"]["projected_rows"] // 4)
+            plan = exposure_plan(base, supplement)
         if args.stage == "verify":
             print(f"CPU verification passed. Planned exposures: {sum(map(len, plan))}.")
             print(f"Exposure plan SHA-256: {schedule_sha(plan)}")
