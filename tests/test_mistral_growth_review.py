@@ -82,6 +82,23 @@ class GrowthReviewTest(unittest.TestCase):
         issued = {"accept", "pending", "defer", "rejected"}
         self.assertEqual(list(review.cell_order(["a1", "b1", "c1"], rows, issued, ledger)), ["c1", "b1", "a1"])
 
+    def test_followup_reallocates_only_unissued_short_question_slots(self):
+        def row(domain, text):
+            return {"domain": domain, "generation": {"register": "question"}, "target_text": text}, b""
+        rows = {
+            "issued": row("represented", "Ali prideš?"),
+            "donor": row("represented", "Kdaj prideš?"),
+            "retained": row("represented", "Tu je daljša poved."),
+            "added": row("unrepresented", "Kje je vhod?"),
+            "collision": row("unrepresented", "Kje je dvigalo?"),
+        }
+        initial = {
+            "eligible": ["issued", "donor", "retained"],
+            "excluded": {"added": "register_or_pilot_budget", "collision": "exact_family_or_fuzzy_conflict"},
+        }
+        order = review.coverage_rescreen_order(initial, rows, {"issued"}, {"issued": {"outcome": "ACCEPT"}})
+        self.assertEqual(order, (["retained"], ["added"], ["donor"]))
+
     def test_wave_waits_on_pending_and_issues_only_once(self):
         with TemporaryDirectory() as name:
             root = Path(name)

@@ -253,7 +253,7 @@ def preserve_screen(root, state):
         dq.atomic_write_json(receipt, state)
 
 
-def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
+def screen(root, source, expected_sha, pilot, plan_path, plan_sha, *, amend_coverage=False):
     folder = source.parent
     if (source.name != "candidates.local.jsonl"
             or (folder.name != "pilot-snapshot" if pilot else not re.fullmatch(r"checkpoint-\d{4}", folder.name))):
@@ -293,10 +293,19 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
     }
     if len(rows) > (320 if pilot else 10240):
         raise ValueError("Snapshot outside WO0057 bounds")
+    initial = None
     if (root / "screen.local.json").exists():
         state, old = current(root)
+        if state.get("coverage_amendment"):
+            if expected_sha == state["source_sha256"] and not amend_coverage:
+                return
+            raise ValueError("The final checkpoint has already received its coverage amendment")
         preserve_screen(root, state)
-        if expected_sha == state["source_sha256"]:
+        if amend_coverage:
+            if folder.name != "checkpoint-1024" or expected_sha != state["source_sha256"]:
+                raise ValueError("Coverage amendment requires the current screened final checkpoint")
+            initial = state
+        elif expected_sha == state["source_sha256"]:
             return
         previous = root / "snapshots" / f"{state['source_sha256']}.local.jsonl"
         if plan_sha != state["plan_sha256"] or not raw.startswith(previous.read_bytes()) or any(
@@ -305,6 +314,8 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
             raise ValueError("An earlier original was altered or removed")
         pilot_ids = set(state["pilot_ids"])
     else:
+        if amend_coverage:
+            raise ValueError("Initial screen evidence is required")
         pilot_ids = set(rows) if pilot else set()
     issued = {entry["candidate_id"] for packet in packet_keys(root) for entry in packet["rows"]}
     prior, holdout, _, _, _, indexes = verify_prior(root)
@@ -364,7 +375,17 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
     registers, short_questions, pilot_count = Counter(), 0, 0
     kept = []
     # Earlier packet membership has priority over all subsequent snapshots.
-    ranked = [key for key in balance(issued, rows)] + list(balance(candidates.keys() - issued, rows))
+    ranked = list(balance(issued, rows))
+    if initial is None:
+        ranked.extend(balance(candidates.keys() - issued, rows))
+    else:
+        ledger = decisions(root)
+        retained, gap, donors = coverage_rescreen_order(initial, rows, issued, ledger)
+        ranked.extend(retained)
+        ranked.extend(gap)
+        ranked.extend(donors)
+        for key in initial["excluded"].keys() - set(gap):
+            rejects[key] = initial["excluded"][key]
     for key in ranked:
         if key in rejects:
             continue
@@ -372,7 +393,7 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         signatures = {(view, field, value) for view, fps in enumerate(all_fps)
                       for field, value in vars(fps[key]).items()}
         register = row["generation"]["register"]
-        short = row["target_text"].endswith("?") and len(dq.surface_form(row["target_text"]).split()) <= 11
+        short = is_short_question(row)
         features = Counter(carrier_features(row, config))
         if signatures & occupied or neighbors[key] & taken:
             rejects[key] = "exact_family_or_fuzzy_conflict"
@@ -395,7 +416,8 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         raise ValueError("Later snapshot conflicts with issued evidence; keep the prior review intact")
     destination = root / "snapshots"
     destination.mkdir(mode=0o700, exist_ok=True)
-    dq.atomic_write_text(destination / f"{expected_sha}.local.jsonl", raw.decode("utf-8"))
+    if initial is None:
+        dq.atomic_write_text(destination / f"{expected_sha}.local.jsonl", raw.decode("utf-8"))
     if pilot and kept:
         removed = prune_pilot_carriers(rows, kept, config)
         if removed & issued:
@@ -414,9 +436,7 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         "snapshot_receipt_sha256": dq.sha256_file(receipt_path), "snapshot_name": folder.name,
         "pilot_ids": sorted(pilot_ids), "eligible": kept, "excluded": rejects,
     }
-    preserve_screen(root, state)
-    dq.atomic_write_json(root / "screen.local.json", state)
-    dq.atomic_write_json(root / "screen.aggregate.json", {
+    aggregate = {
         "status": "REVIEW_PENDING", "source_sha256": expected_sha, "plan_sha256": plan_sha,
         "scale_revision": None if pilot else SCALE_REVISION,
         "scale_approval_sha256": None if pilot else SCALE_APPROVAL_SHA,
@@ -424,7 +444,57 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         "pilot_eligible": pilot_count, "domains": len({rows[key][0]["domain"] for key in kept}),
         "registers": dict(registers), "short_questions": short_questions,
         "exclusion_counts": dict(Counter(rejects.values())),
-    })
+    }
+    if initial is None:
+        preserve_screen(root, state)
+        dq.atomic_write_json(root / "screen.aggregate.json", aggregate)
+    else:
+        added = set(kept) - set(initial["eligible"])
+        removed = set(initial["eligible"]) - set(kept)
+        if not added:
+            raise ValueError("No unrepresented cell can be recovered within existing screening limits")
+        if not added <= set(gap) or not removed <= set(donors) or issued & (added | removed):
+            raise ValueError("Coverage amendment attempted to alter protected membership")
+        for key in removed:
+            state["excluded"][key] = "short_question_coverage_reallocation"
+        amendment = {
+            "initial_screen_sha256": dq.sha256_file(root / "screen-receipts" / f"{expected_sha}.json"),
+            "initial_aggregate_sha256": dq.sha256_file(root / "screen.aggregate.json"),
+            "issued_ids_sha256": dq.canonical_json_sha256(sorted(issued)),
+            "decision_ledger_sha256": dq.canonical_json_sha256(ledger),
+            "added_count": len(added), "removed_count": len(removed),
+            "recovered_cells": sorted({row_cell(rows[key][0]) for key in added}),
+            "short_question_cap": TARGET // 4,
+        }
+        state["coverage_amendment"] = amendment
+        aggregate["coverage_amendment"] = amendment
+        aggregate["exclusion_counts"] = dict(Counter(state["excluded"].values()))
+        dq.atomic_write_json(root / "checkpoint-1024-coverage-amendment.local.json", state)
+        dq.atomic_write_json(root / "checkpoint-1024-coverage-amendment.aggregate.json", aggregate)
+    dq.atomic_write_json(root / "screen.local.json", state)
+
+
+def is_short_question(row):
+    text = row["target_text"]
+    return text.endswith("?") and len(dq.surface_form(text).split()) <= 11
+
+
+def row_cell(row):
+    return row["domain"], row["generation"]["register"]
+
+
+def coverage_rescreen_order(initial, rows, issued, ledger):
+    represented = {row_cell(rows[key][0]) for key in issued
+                   if key not in ledger or ledger[key]["outcome"] in {"ACCEPT", "DEFER"}}
+    original = [key for key in initial["eligible"] if key not in issued]
+    # Keep every existing non-short row and existing viable rows in gaps.
+    retained = [key for key in original if not is_short_question(rows[key][0])
+                or row_cell(rows[key][0]) not in represented]
+    donors = set(original) - set(retained)
+    gap = {key for key, reason in initial["excluded"].items()
+           if reason == "register_or_pilot_budget" and key not in issued
+           and is_short_question(rows[key][0]) and row_cell(rows[key][0]) not in represented}
+    return retained, list(cell_order(gap, rows, issued, ledger)), list(cell_order(donors, rows, issued, ledger))
 
 
 def prune_pilot_carriers(rows, keys, config):
@@ -511,6 +581,7 @@ def write_packet(root, state, rows, keys, number, *, wave=None):
         "packet_id": packet_id, "text_sha256": dq.sha256_file(out),
         "snapshot_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"], "rows": entries,
         **({"issuance_checkpoint": wave} if wave else {}),
+        **({"screen_sha256": dq.canonical_json_sha256(state)} if state.get("coverage_amendment") else {}),
     })
     print(f"Packet {packet_id}@{dq.sha256_file(keyfile)[:12]}: {len(entries)} rows.")
 
@@ -886,6 +957,7 @@ def main():
     prepare.add_argument("source", type=Path)
     prepare.add_argument("--sha256", required=True)
     prepare.add_argument("--pilot", action="store_true")
+    prepare.add_argument("--amend-coverage", action="store_true")
     prepare.add_argument("--plan", type=Path, required=True)
     prepare.add_argument("--plan-sha256", required=True)
     packet = sub.add_parser("packet")
@@ -919,7 +991,8 @@ def main():
         if args.stage == "stage-prior":
             stage_prior(root, args.source)
         elif args.stage == "screen":
-            screen(root, args.source, args.sha256, args.pilot, args.plan, args.plan_sha256)
+            screen(root, args.source, args.sha256, args.pilot, args.plan, args.plan_sha256,
+                   amend_coverage=args.amend_coverage)
         elif args.stage == "packet":
             issue_packets(root, args.size, args.count)
         elif args.stage == "record":

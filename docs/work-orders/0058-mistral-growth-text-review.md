@@ -271,3 +271,26 @@ python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" issue-wave \
 Per-checkpoint issuance receipts prevent a second interim wave. A cell
 with no qualifying or accepted rows is reported as a coverage gap.
 Final validation still requires explicit authorization.
+
+## Final checkpoint short-question allocation amendment
+
+After packet 37, pause issuance and keep all issued originals, packet keys,
+and explicit decisions fixed. The original checkpoint-1024 screen found
+that the short-question budget left D02/R07 without eligible rows.
+
+Re-run the same deterministic screen on checkpoint-1024 using
+`screen --amend-coverage` with its original receipt and plan digests. Fix
+issued rows first, retain existing eligible non-short rows and eligible
+rows in unrepresented cells, then give eligible short-question budget
+contenders in unrepresented cells priority over unissued short questions
+in represented cells. Only short questions previously excluded under the
+budget qualify for re-entry. Other prior exclusions are preserved. Every
+candidate still faces the same fingerprint, fuzzy, protected, carrier,
+register and short-question checks. The short-question cap remains 1,024.
+
+The original screen receipt, aggregate and source bytes remain unchanged.
+A separate amendment receipt binds the initial evidence, issued IDs,
+explicit ledger and revised membership. New packet keys bind that revised
+screen. The final top-up uses the existing coverage-first issuance rule.
+A screen that recovers no rows, or would move an issued row or any
+non-short row, leaves issuance paused for review.
