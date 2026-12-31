@@ -238,3 +238,36 @@ This analysis does not affect screening or acceptance.
 
 Do not start either canonical validation command until explicitly instructed.
 Readiness and novelty reports are not official admissions.
+
+## Prospective coverage through checkpoint-1024
+
+The scaled call order rotates register within each domain every 128 calls.
+After checkpoint-0256, preserve the existing issued packets and every
+disposition. Continue screening every sealed checkpoint as it arrives.
+The earlier unrestricted checkpoint packet loop is superseded.
+
+Starting at checkpoint-0384, rank eligible unissued rows by the lowest
+accepted-plus-pending count in their domain–register cell. Outstanding
+and deferred rows count as pending. Explicit rejects do not count.
+Break ties with the existing deterministic candidate ordering. Reserve
+one provisional slot in the cell after selecting each row for a packet.
+Group the chosen rows by call for the reading copy as before. This
+prioritizes coverage across all 256 provisional cells while preserving
+every screening rule and the overall 4,096-acceptance cap.
+
+Issue one wave of up to four packets of 160 at each of checkpoints 0384,
+0512, 0640, 0768 and 0896. A shortfall in eligible rows or remaining
+acceptance slots can make the wave smaller. Screen later checkpoints
+while reviews are pending. Wait for earlier outstanding or deferred
+decisions before issuing a new wave so it uses the observed ledger.
+At checkpoint-1024, issue against the remaining acceptance slots and
+repeat after dispositions if needed. No early freeze is planned.
+
+```bash
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" issue-wave \
+  --checkpoint "$CHECKPOINT"
+```
+
+Per-checkpoint issuance receipts prevent a second interim wave. A cell
+with no qualifying or accepted rows is reported as a coverage gap.
+Final validation still requires explicit authorization.

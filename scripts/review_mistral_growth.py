@@ -5,6 +5,8 @@ import argparse
 from collections import Counter, defaultdict, deque
 import fcntl
 import hashlib
+import heapq
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -481,7 +483,7 @@ def pilot_precheck(root, rows, kept, config):
         raise ValueError("Pilot structural screening requires review")
 
 
-def write_packet(root, state, rows, keys, number):
+def write_packet(root, state, rows, keys, number, *, wave=None):
     packet_id = f"{number:04d}"
     label = state["labels"]
     domains = {rows[key][0]["domain"] for key in keys}
@@ -508,6 +510,7 @@ def write_packet(root, state, rows, keys, number):
     dq.atomic_write_json(keyfile, {
         "packet_id": packet_id, "text_sha256": dq.sha256_file(out),
         "snapshot_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"], "rows": entries,
+        **({"issuance_checkpoint": wave} if wave else {}),
     })
     print(f"Packet {packet_id}@{dq.sha256_file(keyfile)[:12]}: {len(entries)} rows.")
 
@@ -528,6 +531,81 @@ def issue_packets(root, size, count):
         raise ValueError("No outstanding candidate rows or unreserved acceptance budget")
     for start in range(0, len(keys), size):
         write_packet(root, state, rows, keys[start:start + size], len(packets) + start // size + 1)
+
+
+ISSUANCE_CHECKPOINTS = tuple(f"checkpoint-{number:04d}" for number in range(384, 1025, 128))
+WAVE_SIZE = 640
+PACKET_SIZE = 160
+
+
+def cell_order(keys, rows, issued, ledger):
+    """Prioritize cells with the fewest accepts and unresolved issued rows."""
+    def cell(key):
+        row = rows[key][0]
+        return row["domain"], row["generation"]["register"]
+
+    counts = Counter(cell(key) for key in issued if key not in ledger
+                     or ledger[key]["outcome"] in {"ACCEPT", "DEFER"})
+    queues = defaultdict(deque)
+    for position, key in enumerate(balance(keys, rows)):
+        queues[cell(key)].append((position, key))
+    ranking = [(counts[group], queue[0][0], group) for group, queue in queues.items()]
+    heapq.heapify(ranking)
+    while ranking:
+        _, _, group = heapq.heappop(ranking)
+        queue = queues[group]
+        _, key = queue.popleft()
+        yield key
+        counts[group] += 1
+        if queue:
+            heapq.heappush(ranking, (counts[group], queue[0][0], group))
+
+
+def issue_wave(root, checkpoint):
+    if checkpoint not in ISSUANCE_CHECKPOINTS:
+        raise ValueError("Checkpoint is outside the prospective issuance plan")
+    current_state, current_rows = current(root)
+    if current_state["snapshot_name"] < checkpoint:
+        print(f"{checkpoint}: awaiting successful screen")
+        return
+    if current_state["snapshot_name"] == checkpoint:
+        state = current_state
+    else:
+        matches = [state for path in (root / "screen-receipts").glob("*.json")
+                   if (state := dq.load_json(path)).get("snapshot_name") == checkpoint]
+        if len(matches) != 1:
+            raise ValueError("Expected exactly one successful historical screen")
+        state = matches[0]
+    packets = packet_keys(root)
+    entries = [row for packet in packets for row in packet["rows"]]
+    issued = {row["candidate_id"] for row in entries}
+    ledger = decisions(root)
+    wave_packets = [packet for packet in packets if packet.get("issuance_checkpoint") == checkpoint]
+    wave_ids = {row["candidate_id"] for packet in wave_packets for row in packet["rows"]}
+    terminal = checkpoint == ISSUANCE_CHECKPOINTS[-1]
+    receipt = root / f"{checkpoint}-issuance.aggregate.json"
+    if receipt.exists():
+        return
+    # An interrupted issuance may complete the same wave, but a new wave waits
+    # for the earlier decisions so projected counts reflect the observed ledger.
+    pending = {key for key in issued if key not in ledger or ledger[key]["outcome"] == "DEFER"}
+    if pending - (set() if terminal else wave_ids):
+        print(f"{checkpoint}: awaiting earlier packet decisions")
+        return
+    available = packet_budget(issued, ledger)
+    maximum = available if terminal else min(available, WAVE_SIZE - len(wave_ids))
+    ranked = cell_order(set(state["eligible"]) - issued, current_rows, issued, ledger)
+    chosen = list(islice(ranked, maximum))
+    for start in range(0, len(chosen), PACKET_SIZE):
+        write_packet(root, state, current_rows, chosen[start:start + PACKET_SIZE],
+                     len(packets) + start // PACKET_SIZE + 1, wave=checkpoint)
+    if not terminal or not chosen:
+        outcome = "ISSUED" if chosen or wave_ids else "NO_AVAILABLE_ROWS_OR_SLOTS"
+        dq.atomic_write_json(receipt, {
+            "checkpoint": checkpoint, "snapshot_sha256": state["source_sha256"],
+            "status": outcome, "rows_issued": len(wave_ids) + len(chosen),
+        })
+    print(f"{checkpoint}: issued {len(chosen)} additional rows")
 
 
 def review_status(root):
@@ -820,6 +898,8 @@ def main():
     review.add_argument("--reviewer-type", choices=("human", "AI"), required=True)
     review.add_argument("--reviewer", required=True)
     review.add_argument("--date", required=True)
+    wave = sub.add_parser("issue-wave")
+    wave.add_argument("--checkpoint", choices=ISSUANCE_CHECKPOINTS, required=True)
     sub.add_parser("status")
     ready = sub.add_parser("readiness")
     ready.add_argument("--final-sha256")
@@ -844,6 +924,8 @@ def main():
             issue_packets(root, args.size, args.count)
         elif args.stage == "record":
             record_packet(root, args)
+        elif args.stage == "issue-wave":
+            issue_wave(root, args.checkpoint)
         elif args.stage == "status":
             print(json.dumps(review_status(root), sort_keys=True))
         elif args.stage == "freeze":

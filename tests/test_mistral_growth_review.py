@@ -73,6 +73,35 @@ class GrowthReviewTest(unittest.TestCase):
         self.assertEqual(result["accepted_new_bank_word_types"], 3)
         self.assertNotIn("novo", str(result))
 
+    def test_cell_priority_counts_accepts_and_pending_but_ignores_rejections(self):
+        rows = {key: ({"domain": domain, "generation": {"register": "reg"}}, b"")
+                for key, domain in (("accept", "a"), ("pending", "a"), ("defer", "b"),
+                                    ("rejected", "c"), ("a1", "a"), ("b1", "b"), ("c1", "c"))}
+        ledger = {"accept": {"outcome": "ACCEPT"}, "defer": {"outcome": "DEFER"},
+                  "rejected": {"outcome": "REJECT_GRAMMAR"}}
+        issued = {"accept", "pending", "defer", "rejected"}
+        self.assertEqual(list(review.cell_order(["a1", "b1", "c1"], rows, issued, ledger)), ["c1", "b1", "a1"])
+
+    def test_wave_waits_on_pending_and_issues_only_once(self):
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            checkpoint = "checkpoint-0384"
+            rows = {str(i): ({"domain": "domain", "generation": {"register": "reg"}}, b"") for i in range(801)}
+            state = {"snapshot_name": checkpoint, "source_sha256": "fixture",
+                     "eligible": list(rows)}
+            old = {"rows": [{"candidate_id": "0"}]}
+            with patch.object(review, "current", return_value=(state, rows)), \
+                    patch.object(review, "packet_keys", return_value=[old]), \
+                    patch.object(review, "decisions", return_value={}) as decisions, \
+                    patch.object(review, "write_packet") as write:
+                review.issue_wave(root, checkpoint)
+                write.assert_not_called()
+                decisions.return_value = {"0": {"outcome": "ACCEPT"}}
+                review.issue_wave(root, checkpoint)
+                self.assertEqual([len(call.args[3]) for call in write.call_args_list], [160] * 4)
+                review.issue_wave(root, checkpoint)
+                self.assertEqual(write.call_count, 4)
+
     def test_mixed_cells_are_served_with_stable_balance(self):
         rows = {str(i): ({"domain": f"domain-{i % 3}", "generation": {"register": f"register-{i % 2}"}}, b"")
                 for i in range(36)}
