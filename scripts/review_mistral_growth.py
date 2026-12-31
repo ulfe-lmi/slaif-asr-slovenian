@@ -669,7 +669,7 @@ def main():
     root = args.root
     private(root, 0o700)
     with (root / ".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH if args.stage in {"status", "validate"} else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_SH if args.stage in {"status", "validate"} else fcntl.LOCK_EX)
         if args.stage == "stage-prior":
             stage_prior(root, args.source)
         elif args.stage == "screen":
