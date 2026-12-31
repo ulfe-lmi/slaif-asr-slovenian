@@ -1,0 +1,591 @@
+"""WO0058 private text screening, packet decisions, and canonical validation."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict, deque
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+from slaif_asr import data_quality as dq
+from slaif_asr.config import REPO_ROOT
+
+TARGET = 4096
+PRIOR_ROWS = 32792
+HOLDOUT_ROWS = 96
+POLICY = REPO_ROOT / "configs/data_quality/training_text_v1.json"
+ROLE = "selected_training"
+PINS = {
+    "v5.local.jsonl": "27fe9c4171dc46049c99b25c2e1d4e0ac278c6decc20e37ac7467799eceff038",
+    "v5-review.local.jsonl": "7087c1bd7f0e95acc564d2b385c6941aef8747c6e94960b81cc9fcf0053b7310",
+    "supplement.local.jsonl": "5efea133753d60bd226e30c6e8500f0349153812a864df43369ed0f5704f4f10",
+    "supplement-review.local.jsonl": "fd930f732cded20322a52f683ed134bdc86ffc7351410927515747eafaaeade9",
+    "holdout.local.jsonl": "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5",
+    "holdout-review.local.jsonl": "f09fe275911134c9ce1bfd76358035d4ead2678cc85960a4335f85ad9681e471",
+    "artur-j-public-gate-v1.index.json": "514aabe4a7b76aa93223a7543d59ad3758860fa2873e4f8122b35e1236a6eaad",
+    "fleurs-sl-si-test-full-v2.index.json": "a5467700d3118c3082985b75b4219d722769b8f5714a8734488e8e806121786b",
+    "prior-joint-validation.json": "043214a730c227abfd4d06c5b4c392c9d22065ab3b1c11451236e4d1aae8b1be",
+}
+INDEX_NAMES = tuple(name for name in PINS if name.endswith(".index.json"))
+CATEGORIES = {
+    "accept": "ACCEPT", "grammar": "REJECT_GRAMMAR", "semantics": "REJECT_SEMANTICS",
+    "unnatural": "REJECT_UNNATURAL", "template": "REJECT_TEMPLATE",
+    "metadata": "REJECT_METADATA_LEAK", "duplicate": "REJECT_DUPLICATE",
+    "label": "REJECT_DOMAIN", "transcription": "REJECT_TRANSCRIPTION",
+    "revise": "REVISE_AND_REREVIEW", "defer": "DEFER",
+}
+BOILERPLATE = re.compile(
+    r"^(?:tukaj (?:je|so) (?:primer\w*|stavk\w*|poved\w*)|"
+    r"spodaj (?:je|so) (?:primer\w*|stavk\w*|poved\w*)|"
+    r"kot (?:jezikovni model|umetna inteligenca))\b"
+)
+
+
+def private(path, mode):
+    if path.is_symlink() or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o777 != mode:
+        raise ValueError(f"Unexpected private permissions for {path.name}")
+
+
+def digest_line(line):
+    return hashlib.sha256(line).hexdigest()
+
+
+def read_rows(raw):
+    result = {}
+    for line in raw.splitlines(keepends=True):
+        row = json.loads(line)
+        key = row["candidate_id"]
+        if key in result:
+            raise ValueError("Duplicate candidate ID")
+        result[key] = (row, line)
+    return result
+
+
+def joins(*parts):
+    return b"".join(part if not part or part.endswith(b"\n") else part + b"\n" for part in parts)
+
+
+def stage_prior(root, source):
+    files = root / "prior"
+    files.mkdir(mode=0o700, exist_ok=True)
+    private(files, 0o700)
+    for name, sha in PINS.items():
+        incoming = source / name
+        private(incoming, 0o600)
+        if dq.sha256_file(incoming) != sha:
+            raise ValueError(f"Unexpected prior digest for {name}")
+        target = files / name
+        if not target.exists():
+            dq.atomic_write_text(target, incoming.read_bytes().decode("utf-8"))
+    verify_prior(root)
+
+
+def verify_prior(root):
+    files = root / "prior"
+    private(files, 0o700)
+    for name, expected in PINS.items():
+        file = files / name
+        private(file, 0o600)
+        if dq.sha256_file(file) != expected:
+            raise ValueError(f"Prior file mismatch: {name}")
+    v5, addon, holdout = (read_rows((files / name).read_bytes()) for name in (
+        "v5.local.jsonl", "supplement.local.jsonl", "holdout.local.jsonl"))
+    if (len(v5), len(addon), len(holdout)) != (32000, 792, HOLDOUT_ROWS) or (
+        len(v5.keys() | addon.keys() | holdout.keys()) != PRIOR_ROWS + HOLDOUT_ROWS
+    ):
+        raise ValueError("Wrong pinned prior or holdout membership")
+    reviews = []
+    for rows, name in ((v5, "v5-review.local.jsonl"), (addon, "supplement-review.local.jsonl"),
+                       (holdout, "holdout-review.local.jsonl")):
+        reviewed = read_rows((files / name).read_bytes())
+        accepted = dq.load_linguistic_reviews(files / name)
+        if not rows.keys() <= reviewed.keys() or (
+            name != "supplement-review.local.jsonl" and rows.keys() != reviewed.keys()
+        ) or any(accepted[key].outcome != "ACCEPT" for key in rows):
+            raise ValueError("Prior review coverage mismatch")
+        if name == "supplement-review.local.jsonl" and any(reviewed[key][0]["reviewer_type"] != "AI" for key in rows):
+            raise ValueError("Prior AI attribution mismatch")
+        reviews.append(joins(*(line for key, (_, line) in reviewed.items() if key in rows)))
+    text = joins((files / "v5.local.jsonl").read_bytes(), (files / "supplement.local.jsonl").read_bytes())
+    report = dq.load_json(files / "prior-joint-validation.json")
+    indexes = [dq.load_protected_index(files / name) for name in INDEX_NAMES]
+    if (report["final_text_status"] != "TEXT_ACCEPTED"
+            or report["input_partition_byte_hashes"][ROLE] != digest_line(text)
+            or report["input_partition_byte_hashes"]["synthetic_holdout"] != PINS["holdout.local.jsonl"]
+            or sorted(report["protected_indexes"], key=lambda entry: entry["gate_id"]) !=
+            sorted((index.public_identity() for index in indexes), key=lambda entry: entry["gate_id"])):
+        raise ValueError("Prior certified joint text or index mismatch")
+    for index in indexes:
+        pinned = dq.load_json(REPO_ROOT / "docs/evaluation-gates" / f"{index.gate_id}.metadata.json")
+        if (index.reference_manifest_sha256 != pinned["reference_manifest_sha256"]
+                or index.reference_manifest_sha256 != index.metadata_reference_manifest_sha256
+                or index.manifest_sha256 != index.metadata_manifest_sha256):
+            raise ValueError("Protected gate reference identity mismatch")
+    return v5 | addon, holdout, text, joins(*reviews), reviews[-1], indexes
+
+
+def prefix_pairs(items):
+    """Use the exact rarest-first prefilter used by PR #63."""
+    counts = Counter(token for shingles in items.values() for token in shingles)
+    postings = defaultdict(list)
+    pairs = set()
+    for candidate_id, shingles in items.items():
+        size = len(shingles)
+        prefix_size = size - 7 * size // 10 + 1
+        for token in sorted(shingles, key=lambda token: (counts[token], token))[:prefix_size]:
+            for other_id, other_size in postings[token]:
+                if 100 * min(size, other_size) >= 72 * max(size, other_size):
+                    pairs.add(tuple(sorted((candidate_id, other_id))))
+            postings[token].append((candidate_id, size))
+    return pairs
+
+
+def record(row, config, role=ROLE):
+    return dq.validate_text_record({**row, "partition_role": role}, expected_role=role, config=config)
+
+
+def provenance_ok(row):
+    generation = row.get("generation", {})
+    matched = re.fullmatch(r"(growth57-(57\d{4}))-\d{2}", row["candidate_id"])
+    return (matched is not None and 570001 <= int(matched[2]) <= 571024
+            and generation.get("seed") == int(matched[2])
+            and row.get("source_family_id") == matched[1]
+            and row.get("utterance_family_id") == row["candidate_id"]
+            and row.get("partition_role") == "synthetic_candidate"
+            and row.get("template_family_id") is None
+            and row.get("spoken_text") == row.get("target_text")
+            and generation.get("model") == "Mistral 5 Nano"
+            and generation.get("prompt_revision") == "wo0057-sl-growth-prompt-v1"
+            and generation.get("revision") is None and generation.get("labels_provisional") is True
+            and all(isinstance(generation.get(field), str) and generation[field]
+                    for field in ("model", "prompt_revision", "register", "situation"))
+            and all(re.fullmatch(r"[a-f0-9]{64}", str(generation.get(field)))
+                    for field in ("request_sha256", "output_sha256")))
+
+
+def family_keys(row):
+    for name in ("source_id", "source_family_id", "utterance_family_id", "template_family_id"):
+        if row.get(name):
+            yield name, row[name]
+
+
+def carrier_features(row, config):
+    tokens = dq.entity_masked_form(row["target_text"], tuple(row["entities"])).split()
+    bounds = config["carrier_detection"]
+    for size in range(bounds["min_tokens"], bounds["max_tokens"] + 1):
+        if len(tokens) >= size:
+            prefix, suffix = tuple(tokens[:size]), tuple(tokens[-size:])
+            yield "prefix", prefix
+            yield "suffix", suffix
+            if len(tokens) >= 2 * size:
+                yield "frame", (prefix, suffix)
+            for position in range(len(tokens) - size + 1):
+                yield "internal", tuple(tokens[position:position + size])
+
+
+def balance(keys, rows):
+    groups = defaultdict(list)
+    for key in keys:
+        row = rows[key][0]
+        groups[row["generation"]["register"], row["domain"]].append(key)
+    queues = {cell: deque(sorted(members, key=lambda key: dq.sha256_text(f"wo58:{key}")))
+              for cell, members in groups.items()}
+    registers, domains = Counter(), Counter()
+    while queues:
+        cell = min(queues, key=lambda cell: (registers[cell[0]], domains[cell[1]], cell))
+        yield queues[cell].popleft()
+        registers[cell[0]] += 1
+        domains[cell[1]] += 1
+        if not queues[cell]:
+            del queues[cell]
+
+
+def packet_keys(root):
+    return [dq.load_json(path) for path in sorted(root.glob("packet-*.key.local.json"))]
+
+
+def decisions(root):
+    result = {}
+    for path in sorted(root.glob("decision-*.local.json")):
+        for row in dq.load_json(path)["decisions"]:
+            key = row["candidate_id"]
+            if key in result:
+                if result[key]["outcome"] != "DEFER":
+                    raise ValueError("A final decision was unexpectedly overwritten")
+            result[key] = row
+    return result
+
+
+def current(root):
+    state = dq.load_json(root / "screen.local.json")
+    path = root / "snapshots" / f"{state['source_sha256']}.local.jsonl"
+    if dq.sha256_file(path) != state["source_sha256"]:
+        raise ValueError("Snapshot changed")
+    return state, read_rows(path.read_bytes())
+
+
+def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
+    raw = source.read_bytes()
+    if digest_line(raw) != expected_sha or not raw.endswith(b"\n"):
+        raise ValueError("Snapshot unstable or does not match the generator receipt")
+    rows = read_rows(raw)
+    plan_bytes = plan_path.read_bytes()
+    if digest_line(plan_bytes) != plan_sha:
+        raise ValueError("Generator plan digest mismatch")
+    plan = json.loads(plan_bytes)
+    cells = {cell["call_id"]: cell for cell in plan["matrix"]}
+    if len(cells) != 1024 or plan["prompt_revision"] != "wo0057-sl-growth-prompt-v1":
+        raise ValueError("Unexpected WO0057 full matrix")
+    labels = {
+        axis: {value: f"{prefix}{i:02d}" for i, value in enumerate(
+            sorted({cell[axis] for cell in cells.values()}), 1)}
+        for axis, prefix in (("domain", "D"), ("register", "R"))
+    }
+    if len(rows) > (320 if pilot else 10240):
+        raise ValueError("Snapshot outside WO0057 bounds")
+    if (root / "screen.local.json").exists():
+        state, old = current(root)
+        if plan_sha != state["plan_sha256"] or any(
+            key not in rows or rows[key][1] != line for key, (_, line) in old.items()
+        ):
+            raise ValueError("An earlier original was altered or removed")
+        pilot_ids = set(state["pilot_ids"])
+    else:
+        pilot_ids = set(rows) if pilot else set()
+    issued = {entry["candidate_id"] for packet in packet_keys(root) for entry in packet["rows"]}
+    prior, holdout, _, _, _, indexes = verify_prior(root)
+    config = dq.load_json(POLICY)
+    baseline = prior | holdout
+    prior_families = {item for row, _ in baseline.values() for item in family_keys(row)}
+    prior_records = [record(row, config) for row, _ in prior.values()]
+    holdout_records = [record(row, config, "synthetic_holdout") for row, _ in holdout.values()]
+    rejects = {}
+    candidates = {}
+    prohibited = [re.compile(pattern, re.I) for pattern in config["carrier_detection"]["prohibited_patterns"]]
+    for key, (row, _) in rows.items():
+        text = row["target_text"]
+        cell = cells.get(row.get("source_family_id"), {})
+        if (not provenance_ok(row) or key in baseline or not cell
+                or (pilot and cell.get("pilot") is not True)
+                or row["domain"] != cell["domain"]
+                or any(row["generation"][field] != cell[field] for field in ("seed", "register", "situation"))):
+            rejects[key] = "provenance_or_id"
+        elif (dq.metadata_leakage(text) or BOILERPLATE.search(dq.surface_form(text))
+              or re.search(r"[<>\x00-\x1f]|\d", text)
+              or any(pattern.search(dq.number_masked_form(text)) for pattern in prohibited)):
+            rejects[key] = "metadata_or_boilerplate"
+        elif any(item in prior_families for item in family_keys(row)):
+            rejects[key] = "prior_or_holdout_family"
+        else:
+            try:
+                candidates[key] = record(row, config)
+            except ValueError:
+                rejects[key] = "schema"
+    combined = {ROLE: prior_records + list(candidates.values()), "synthetic_holdout": holdout_records}
+    subset = {ROLE: list(candidates.values()), "synthetic_holdout": holdout_records}
+    all_fps = [dq.compute_fingerprints(partitions, config)[0] for partitions in (combined, subset)]
+    for issue in dq.validate_protected_indexes(subset, indexes, config)[0]:
+        if issue.candidate_id in candidates:
+            rejects[issue.candidate_id] = "protected_overlap"
+    thresholds = config["similarity"]
+    if min(thresholds["token_jaccard_review_threshold"], thresholds["character_jaccard_review_threshold"]) < .72:
+        raise ValueError("Unexpected Jaccard threshold")
+    with patch.object(dq, "candidate_pairs_from_shingles", prefix_pairs):
+        _, fuzzy, _ = dq.fuzzy_similarity_issues(combined, all_fps[0], config, {})
+    neighbors = defaultdict(set)
+    for pair in fuzzy:
+        left, right = pair["left_candidate_id"], pair["right_candidate_id"]
+        if left in candidates:
+            neighbors[left].add(right)
+        if right in candidates:
+            neighbors[right].add(left)
+    occupied = set()
+    taken = set(baseline)
+    for view, fps in enumerate(all_fps):
+        for key in baseline.keys() & fps.keys():
+            occupied.update((view, field, value) for field, value in vars(fps[key]).items())
+    baseline_carriers = Counter(feature for row, _ in prior.values() for feature in carrier_features(row, config))
+    carriers = Counter()
+    registers, short_questions, pilot_count = Counter(), 0, 0
+    kept = []
+    # Earlier packet membership has priority over all subsequent snapshots.
+    ranked = [key for key in balance(issued, rows)] + list(balance(candidates.keys() - issued, rows))
+    for key in ranked:
+        if key in rejects:
+            continue
+        row = rows[key][0]
+        signatures = {(view, field, value) for view, fps in enumerate(all_fps)
+                      for field, value in vars(fps[key]).items()}
+        register = row["generation"]["register"]
+        short = row["target_text"].endswith("?") and len(dq.surface_form(row["target_text"]).split()) <= 11
+        features = Counter(carrier_features(row, config))
+        if signatures & occupied or neighbors[key] & taken:
+            rejects[key] = "exact_family_or_fuzzy_conflict"
+        elif any(carriers[feat] + amount > int(TARGET * .048)
+                 or carriers[feat] + baseline_carriers[feat] + amount > int((PRIOR_ROWS + TARGET) * .048)
+                 for feat, amount in features.items()):
+            rejects[key] = "carrier_budget"
+        elif (registers[register] >= TARGET * .30 or (short and short_questions >= TARGET // 4)
+              or (key in pilot_ids and pilot_count >= 320)):
+            rejects[key] = "register_or_pilot_budget"
+        else:
+            kept.append(key)
+            taken.add(key)
+            occupied.update(signatures)
+            carriers.update(features)
+            registers[register] += 1
+            short_questions += int(short)
+            pilot_count += int(key in pilot_ids)
+    if not issued <= set(kept):
+        raise ValueError("Later snapshot conflicts with issued evidence; keep the prior review intact")
+    destination = root / "snapshots"
+    destination.mkdir(mode=0o700, exist_ok=True)
+    dq.atomic_write_text(destination / f"{expected_sha}.local.jsonl", raw.decode("utf-8"))
+    if pilot and kept:
+        pilot_precheck(root, rows, kept, config)
+    dq.atomic_write_json(root / "screen.local.json", {
+        "source_sha256": expected_sha, "plan_sha256": plan_sha, "labels": labels,
+        "pilot_ids": sorted(pilot_ids), "eligible": kept, "excluded": rejects,
+    })
+    dq.atomic_write_json(root / "screen.aggregate.json", {
+        "status": "REVIEW_PENDING", "source_sha256": expected_sha, "plan_sha256": plan_sha,
+        "source_rows": len(rows), "eligible_rows": len(kept),
+        "pilot_eligible": pilot_count, "domains": len({rows[key][0]["domain"] for key in kept}),
+        "registers": dict(registers), "short_questions": short_questions,
+        "exclusion_counts": dict(Counter(rejects.values())),
+    })
+
+
+def pilot_precheck(root, rows, kept, config):
+    source = root / "prior"
+    records = {ROLE: [record(rows[key][0], config) for key in kept],
+               "synthetic_holdout": [record(row, config, "synthetic_holdout")
+                                     for row, _ in read_rows((source / "holdout.local.jsonl").read_bytes()).values()]}
+    fingerprints, carriers, _ = dq.compute_fingerprints(records, config)
+    issues = (carriers + dq.validate_exact_groups(records, fingerprints, {}, config)
+              + dq.validate_template_families(records, fingerprints, {}, config)[0]
+              + dq.validate_cross_partition(records, fingerprints))
+    with patch.object(dq, "candidate_pairs_from_shingles", prefix_pairs):
+        fuzzy, _, _ = dq.fuzzy_similarity_issues(records, fingerprints, config, {})
+    counts = dict(Counter(item.code for item in issues + fuzzy))
+    dq.atomic_write_json(root / "pilot-structural.aggregate.json", {
+        "rows": len(kept), "holdout_rows": HOLDOUT_ROWS, "structural_issues": counts,
+        "status": "BLOCKED" if counts else "SCREENED_FOR_REVIEW",
+    })
+    if counts:
+        raise ValueError("Pilot structural screening requires review")
+
+
+def write_packet(root, state, rows, keys, number):
+    packet_id = f"{number:04d}"
+    label = state["labels"]
+    domains = {rows[key][0]["domain"] for key in keys}
+    registers = {rows[key][0]["generation"]["register"] for key in keys}
+    legend = ["Legends describe proposed content and register."]
+    for axis, values in (("domain", domains), ("register", registers)):
+        legend.extend(f"{label[axis][value]} {value}" for value in sorted(values))
+    entries, lines = [], []
+    for index, key in enumerate(keys, 1):
+        row, line = rows[key]
+        entries.append({"index": index, "candidate_id": key, "original_row_sha256": digest_line(line)})
+        domain = label["domain"][row["domain"]]
+        register = label["register"][row["generation"]["register"]]
+        lines.append(f"{index}. [{domain}/{register}] {row['target_text']}")
+    out = root / f"packet-{packet_id}.txt"
+    keyfile = root / f"packet-{packet_id}.key.local.json"
+    if out.exists() or keyfile.exists():
+        raise FileExistsError("Packet receipt already exists")
+    dq.atomic_write_text(out, "\n".join(legend + [""] + lines) + "\n")
+    dq.atomic_write_json(keyfile, {
+        "packet_id": packet_id, "text_sha256": dq.sha256_file(out),
+        "snapshot_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"], "rows": entries,
+    })
+    print(f"Packet {packet_id}@{dq.sha256_file(keyfile)[:12]}: {len(entries)} rows.")
+
+
+def packet_budget(existing, ledger):
+    committed = sum(row["outcome"] == "ACCEPT" for row in ledger.values())
+    reserved = sum(key not in ledger or ledger[key]["outcome"] == "DEFER" for key in existing)
+    return max(0, TARGET - committed - reserved)
+
+
+def issue_packets(root, size, count):
+    state, rows = current(root)
+    packets = packet_keys(root)
+    existing = {entry["candidate_id"] for packet in packets for entry in packet["rows"]}
+    budget = packet_budget(existing, decisions(root))
+    keys = list(balance((key for key in state["eligible"] if key not in existing), rows))[:min(budget, size * count)]
+    if not keys:
+        raise ValueError("No outstanding candidate rows or unreserved acceptance budget")
+    for start in range(0, len(keys), size):
+        write_packet(root, state, rows, keys[start:start + size], len(packets) + start // size + 1)
+
+
+def dispositions(message, indexes):
+    entered = {}
+    rest = False
+    for line in message.splitlines():
+        if not line.strip():
+            continue
+        category, values = (part.strip() for part in line.split(":", 1))
+        if category.casefold() == "rest" and values == "ACCEPT" and not rest:
+            rest = True
+            continue
+        outcome = CATEGORIES[category.casefold()]
+        for value in re.split(r"[,\s]+", values):
+            index = int(value)
+            if index not in indexes or index in entered:
+                raise ValueError("Index outside packet or repeated")
+            entered[index] = outcome
+    if rest:
+        entered.update({index: "ACCEPT" for index in indexes - entered.keys()})
+    if not entered:
+        raise ValueError("No explicit dispositions")
+    return entered
+
+
+def record_packet(root, args):
+    packet_id = args.packet
+    if not re.fullmatch(r"\d{4}", packet_id):
+        raise ValueError("Invalid packet ID")
+    keyfile = root / f"packet-{packet_id}.key.local.json"
+    digest = dq.sha256_file(keyfile)
+    matching_keys = [path for path in root.glob("packet-*.key.local.json")
+                     if dq.sha256_file(path).startswith(args.key_sha256)]
+    if (not re.fullmatch(r"[a-f0-9]{12,64}", args.key_sha256) or not digest.startswith(args.key_sha256)
+            or matching_keys != [keyfile]):
+        raise ValueError("Different or ambiguous packet key prefix")
+    packet = dq.load_json(keyfile)
+    if dq.sha256_file(root / f"packet-{packet_id}.txt") != packet["text_sha256"]:
+        raise ValueError("Different packet text")
+    private(args.decisions, 0o600)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date) or not args.reviewer.strip():
+        raise ValueError("Reviewer attribution and date are required")
+    _, rows = current(root)
+    existing = decisions(root)
+    indexed = {entry["index"]: entry for entry in packet["rows"]}
+    pending = {i for i, entry in indexed.items() if entry["candidate_id"] not in existing
+               or existing[entry["candidate_id"]]["outcome"] == "DEFER"}
+    graded = dispositions(args.decisions.read_text(), pending)
+    if (sum(row["outcome"] == "ACCEPT" for row in existing.values())
+            + sum(outcome == "ACCEPT" for outcome in graded.values()) > TARGET):
+        raise ValueError("The explicit decisions exceed the target")
+    result = []
+    for index, outcome in sorted(graded.items()):
+        entry = indexed[index]
+        key = entry["candidate_id"]
+        if digest_line(rows[key][1]) != entry["original_row_sha256"]:
+            raise ValueError("Changed original row")
+        result.append({
+            **entry, "outcome": outcome, "review_revision": f"wo0058-packet-{packet_id}",
+            "reason_codes": [] if outcome == "ACCEPT" else [outcome], "minimal_pair_approved": False,
+            "reviewer_type": args.reviewer_type, "reviewer_identity": args.reviewer,
+            "decision_date": args.date,
+        })
+    payload = {"packet_id": packet_id, "packet_key_sha256": digest,
+               "packet_text_sha256": packet["text_sha256"],
+               "submitted_sha256": dq.sha256_file(args.decisions), "decisions": result}
+    sequence = len(list(root.glob("decision-*.local.json"))) + 1
+    dq.atomic_write_json(root / f"decision-{sequence:04d}.local.json", payload)
+    print(json.dumps({"recorded": len(result), "counts": dict(Counter(row["outcome"] for row in result))}))
+
+
+def validate(root, scope, final_sha):
+    state, rows = current(root)
+    if final_sha != state["source_sha256"]:
+        raise ValueError("Review rows have not been reconciled to the final generation snapshot")
+    _, _, prior, all_reviews, holdout_reviews, _ = verify_prior(root)
+    ledger = decisions(root)
+    accepted = [key for key in rows if key in ledger and ledger[key]["outcome"] == "ACCEPT"]
+    if len(accepted) != TARGET or not set(accepted) <= set(state["eligible"]):
+        raise ValueError("Exact reviewed target has not been reached")
+    if any(ledger[key]["original_row_sha256"] != digest_line(rows[key][1]) for key in accepted):
+        raise ValueError("Reviewed bytes differ from the final source snapshot")
+    source = root / "prior"
+    config = dq.load_json(POLICY)
+    with tempfile.TemporaryDirectory(dir=root) as staging:
+        staging = Path(staging)
+        train = staging / "train.jsonl"
+        reviews = staging / "reviews.jsonl"
+        addon = joins(*((json.dumps({**rows[key][0], "partition_role": ROLE},
+                                    ensure_ascii=False, sort_keys=True) + "\n").encode() for key in accepted))
+        new_reviews = joins(*((json.dumps(ledger[key], sort_keys=True) + "\n").encode() for key in accepted))
+        train.write_bytes(joins(prior if scope == "joint" else b"", addon))
+        reviews.write_bytes(joins(all_reviews if scope == "joint" else holdout_reviews, new_reviews))
+        report, issues = dq.validate_corpus(
+            corpus_id=f"wo0058-{scope}", config=config, config_sha256=dq.canonical_json_sha256(config),
+            retired_registry=dq.load_json(POLICY.with_name("retired_corpora.json")),
+            partitions={ROLE: train, "synthetic_holdout": source / "holdout.local.jsonl"},
+            linguistic_review_path=reviews, protected_index_paths=[source / name for name in INDEX_NAMES],
+            repository_revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip(),
+        )
+        dq.assert_privacy_safe_report(report)
+        dq.atomic_write_json(root / f"{scope}-validation.json", report)
+        dq.atomic_write_jsonl(root / f"{scope}-review-items.local.jsonl", issues)
+        expected = TARGET + (PRIOR_ROWS if scope == "joint" else 0)
+        if (report["final_text_status"] != "TEXT_ACCEPTED" or report["row_counts"] != {ROLE: expected, "synthetic_holdout": 96}
+                or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": expected + 96}
+                or any(result != "PASSED" for result in report["checks"].values())):
+            raise ValueError("Canonical text validation failed")
+        if scope == "new":
+            dq.atomic_write_text(root / "reviewed-originals.local.jsonl", joins(*(rows[key][1] for key in accepted)).decode())
+            dq.atomic_write_text(root / "reviewed-decisions.local.jsonl", new_reviews.decode())
+    print(f"WO0058 {scope}: official TEXT_ACCEPTED")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    sub = parser.add_subparsers(dest="stage", required=True)
+    prior = sub.add_parser("stage-prior")
+    prior.add_argument("source", type=Path)
+    prepare = sub.add_parser("screen")
+    prepare.add_argument("source", type=Path)
+    prepare.add_argument("--sha256", required=True)
+    prepare.add_argument("--pilot", action="store_true")
+    prepare.add_argument("--plan", type=Path, required=True)
+    prepare.add_argument("--plan-sha256", required=True)
+    packet = sub.add_parser("packet")
+    packet.add_argument("--size", type=int, default=176, choices=range(160, 201), metavar="160–200")
+    packet.add_argument("--count", type=int, default=4, choices=range(1, 9))
+    review = sub.add_parser("record")
+    review.add_argument("--packet", required=True)
+    review.add_argument("--key-sha256", required=True)
+    review.add_argument("--decisions", type=Path, required=True)
+    review.add_argument("--reviewer-type", choices=("human", "AI"), required=True)
+    review.add_argument("--reviewer", required=True)
+    review.add_argument("--date", required=True)
+    final = sub.add_parser("validate")
+    final.add_argument("--scope", choices=("new", "joint"), required=True)
+    final.add_argument("--final-sha256", required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    root = args.root
+    private(root, 0o700)
+    with (root / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH if args.stage == "validate" else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.stage == "stage-prior":
+            stage_prior(root, args.source)
+        elif args.stage == "screen":
+            screen(root, args.source, args.sha256, args.pilot, args.plan, args.plan_sha256)
+        elif args.stage == "packet":
+            issue_packets(root, args.size, args.count)
+        elif args.stage == "record":
+            record_packet(root, args)
+        else:
+            validate(root, args.scope, args.final_sha256)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"WO0058 blocked ({type(exc).__name__}); check the private stage evidence.", file=sys.stderr)
+        sys.exit(1)

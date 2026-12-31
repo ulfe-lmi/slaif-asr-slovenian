@@ -1,0 +1,120 @@
+# WO0058 — Review and text validation for WO0057
+
+This work order covers text only. Keep the existing 32,000 GaMS v5 originals
+and 792 Mistral originals byte-preserved. The target is 4,096 additional
+reviewed originals and 36,888 distinct training-side texts in a joint check
+with the same 96 independent synthetic holdout rows. Both protected indexes
+remain mandatory. Holdout rows never enter review packets or selection.
+No synthesis, model work, generation, publication, or release is in scope.
+
+The inputs use the draft procedure from [PR #60](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/60)
+at `55d9d27469a126cb7a64e1691ab51b77ccc46d96), the delegated review policy
+from [PR #62](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/62) at
+`a7768b1974af76e3b69683ae549ac89921e726f5`, and the protected corpus and
+exact-prefix procedure from [PR #63](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/63)
+at `79e05ea6ca1d5aec239da00f5fa3de36a8a2c5f9`. The operator confirmed
+internal reuse and distillation rights for outputs of this same research
+deployment. Mistral 5 Nano is operator-attested and the exact weight revision
+is unknown. Preserve the original license marker and separate operator
+rights attestation. No redistribution rights are inferred.
+
+## Intake and review
+
+Keep the ignored admission directory at mode 0700 and private inputs and
+outputs at 0600. The sibling worktree contains code, tests and aggregate
+evidence. The generator owns the rest of the run directory. Review one
+immutable snapshot at a time, checking its candidate and frozen plan hashes
+against the WO0057 handoff. No row from an earlier snapshot may disappear or
+change bytes. Blocking a later snapshot does not discard earlier decisions.
+
+The prefilter excludes digit and metadata carriers, explicit generator
+boilerplate, schema and provenance failures, protected surface and masked
+hits, cross-bank source or family conflicts, and exact or fuzzy overlaps.
+Later colliding rows yield to previously packeted rows. Read-only synthetic
+inputs and the pinned hash-only protected indexes suffice. Spelled numbers
+remain eligible. The prefilter uses the official fingerprints, a conservative
+4.8% carrier budget, and the exact rarest-first prefix enumeration from PR #63
+with unchanged Jaccard scoring. The pilot also gets standalone structural
+checks before packets. These screens provide no linguistic approval.
+
+Course balance uses the provisional domain and register cells, with source
+overflows constrained by the text checks. Rank equal cells by deterministic
+candidate hashing under `wo58` and interleave underrepresented domains and
+registers. Short questions are capped at one quarter of the target and
+any one register at 30%. The pilot contributes no more than 320 possible
+originals, under 8% of the target. An accepted text must retain its exact
+wording and all attribution. There is no automatic linguistic approval.
+
+Issue up to eight packets per wave, four by default, with 176 rows per packet
+by default and 160–200 supported. A final remainder may be smaller. The
+number of outstanding or deferred rows plus prior accepts reserves space
+against the 4,096 target. Review copies contain each exact original with a
+sequential number and stable provisional domain and register codes. Compact
+legends use the frozen 32-domain, eight-register matrix. A private key
+binds packet text SHA-256, source SHA-256, plan SHA-256, ID, and original row
+digest. Handoff uses the packet number and a unique key SHA-256 prefix.
+
+Use one private instruction block per packet. The reviewer can send several
+blocks together. The agent records these directly after checking the exact
+packet and the decision source.
+
+```text
+grammar: 4, 17
+semantics: 21
+label: 38
+revise: 41
+defer: 46
+rest: ACCEPT
+```
+
+Other categories are `accept`, `unnatural`, `template`, `metadata`,
+`duplicate` and `transcription`. The reviewer supplies the explicit
+`rest: ACCEPT` instruction if they accept the remaining rows. Without it,
+unlisted rows remain pending. A defer is unresolved and may receive a
+later decision. A final disposition is immutable. Record the reviewer type,
+identity, date, exact original hash and packet binding. Attribute delegated
+Astra review as AI. Record a human review only when attested as such.
+Revisions do not enter this corpus.
+
+## Commands
+
+Set these variables to their authorized private values. The prior staging
+folder contains the pinned files named in `PINS` in the runner. This
+includes the exact 32,000-row v5 projection and its human reviews, 792-row
+supplement projection and original AI decisions, the holdout and its human
+review, the two hash indexes, and the prior joint receipt. No WAVs, real
+speech manifests, or credentials are required.
+
+```bash
+export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=""
+umask 077
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" stage-prior "$PINNED_STAGE"
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" screen "$PILOT_SNAPSHOT" \
+  --sha256 "$PILOT_SHA256" --plan "$WO57_PLAN" --plan-sha256 "$PLAN_SHA256" --pilot
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" packet --count 4 --size 176
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" record \
+  --packet "$PACKET_ID" --key-sha256 "$PACKET_KEY_PREFIX" --decisions "$PRIVATE_DECISIONS" \
+  --reviewer-type "$REVIEWER_TYPE" --reviewer "$REVIEWER_IDENTITY" --date "$REVIEW_DATE"
+```
+
+Screen each later snapshot with its receipt digest and the same plan, omitting
+`--pilot`. Then issue further waves as capacity allows. The workflow never
+reissues an already packeted row. Shortfalls do not authorize generation or
+backfill. The pilot informs whether the 10,240 requested lines are enough.
+The planning yield is 40%, and any expansion estimate must use observed
+screening and reviewer disposition rates.
+
+Once the reviewer explicitly accepts 4,096 rows reconciled to the final
+generation hash, run the two separate canonical checks.
+
+```bash
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" validate \
+  --scope new --final-sha256 "$FINAL_CANDIDATE_SHA256"
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" validate \
+  --scope joint --final-sha256 "$FINAL_CANDIDATE_SHA256"
+```
+
+The new and joint checks use unmodified official enumeration and thresholds,
+both original gate indexes, and all applicable original review decisions.
+Only an exact pass on both scopes supports text admission. Private projections,
+review decisions, near-match records and packet text stay outside Git.
