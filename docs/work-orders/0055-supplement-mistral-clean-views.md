@@ -56,3 +56,13 @@ report digest and base manifest SHA-256 while retaining the base geometry
 and provenance fields. Expected values are 792 supplement semantic rows,
 96 comparison holdout rows, 6,336 manifest rows and 3,168 per wave with the
 four planned presets. Model training and promotion remain separate decisions.
+
+## Standalone synthesis review
+
+The same unchanged validator can first assess the exact 792 supplement texts
+and the 96 original holdout rows with both protected indexes and all 888
+matching decisions. Run the preflight with `--standalone` in parallel with
+the joint check. A standalone pass may support separately approved synthesis.
+The independent joint 64,792+96 verdict is mandatory before the supplemental
+audio can enter mixed training, regardless of render order. Use the same
+operator-managed exclusive GPU 1 lock for both render waves.

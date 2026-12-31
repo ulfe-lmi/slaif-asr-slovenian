@@ -67,9 +67,9 @@ def plan_batches(rows, wave):
             for index in range(0, len(clips), base.BATCH)]
 
 
-def preflight(root, supplement, commit):
+def preflight(root, supplement, commit, standalone=False):
     v5_rows = base.verify_inputs(root)
-    rows, review_lines, batching_exclusions = approved_subset(supplement / "inputs")
+    rows, review_lines, batching_exclusions = approved_subset(root / "supplement" / "inputs")
     if {row["candidate_id"] for row in v5_rows} & {row["candidate_id"] for row in rows}:
         raise ValueError("v5 and supplement candidate ID collision")
     selected = supplement / "selected-supplement.local.jsonl"
@@ -92,16 +92,18 @@ def preflight(root, supplement, commit):
         transient = Path(staging)
         train = transient / "combined-training.local.jsonl"
         with train.open("wb") as stream:
-            original = (inputs / base.TEXT).read_bytes()
-            stream.write(original if original.endswith(b"\n") else original + b"\n")
+            if not standalone:
+                original = (inputs / base.TEXT).read_bytes()
+                stream.write(original if original.endswith(b"\n") else original + b"\n")
             stream.write(selected.read_bytes())
         combined = transient / "combined-review.local.jsonl"
         with combined.open("wb") as stream:
-            for review in ((inputs / base.REVIEW).read_bytes(), *review_lines,
-                           (inputs / base.HOLDOUT_REVIEW).read_bytes()):
+            source_review = () if standalone else ((inputs / base.REVIEW).read_bytes(),)
+            for review in (*source_review, *review_lines, (inputs / base.HOLDOUT_REVIEW).read_bytes()):
                 stream.write(review if review.endswith(b"\n") else review + b"\n")
         report, issues = validate_corpus(
-            corpus_id="sl-corpus-v5-scale8000-refresh-supplement", config=policy,
+            corpus_id=("sl-wo0055-supplement-standalone" if standalone
+                       else "sl-corpus-v5-scale8000-refresh-supplement"), config=policy,
             config_sha256=canonical_json_sha256(policy),
             retired_registry=load_json(base.TEXT_CONFIG.with_name("retired_corpora.json")),
             partitions={"selected_training": train, "synthetic_holdout": inputs / base.HOLDOUT},
@@ -112,7 +114,7 @@ def preflight(root, supplement, commit):
     assert_privacy_safe_report(report)
     atomic_write_json(supplement / "text-validation.json", report)
     atomic_write_jsonl(supplement / "text-review-items.local.jsonl", issues)
-    expected = base.ROWS + SUPPLEMENT_ROWS
+    expected = SUPPLEMENT_ROWS + (0 if standalone else base.ROWS)
     if (report["final_text_status"] != "TEXT_ACCEPTED"
             or report["row_counts"] != {"selected_training": expected, "synthetic_holdout": base.HOLDOUT_ROWS}
             or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": expected + base.HOLDOUT_ROWS}
@@ -124,6 +126,7 @@ def preflight(root, supplement, commit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=os.getenv("REFRESH_ROOT"))
+    parser.add_argument("--standalone", action="store_true")
     args = parser.parse_args()
     if args.root is None or not args.root.is_absolute():
         parser.error("set REFRESH_ROOT or --root")
@@ -133,8 +136,11 @@ def main():
         raise ValueError("Commit tracked changes before execution")
     base.private_path(args.root, 0o700)
     supplement = args.root / "supplement"
+    if args.standalone:
+        supplement = supplement / "standalone"
+        supplement.mkdir(mode=0o700, exist_ok=True)
     with base.locked(supplement):
-        preflight(args.root, supplement, commit)
+        preflight(args.root, supplement, commit, standalone=args.standalone)
     print("WO0055 supplement CPU preflight passed")
 
 
