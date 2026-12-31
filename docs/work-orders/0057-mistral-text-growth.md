@@ -1,14 +1,13 @@
 # WO0057 — Slovenian Mistral text growth
 
-Under operator direction, the supervising reviewer sets the authorized
-32-call text-only pilot at ten requested lines per call, within a new
-1,024-cell plan. The
-remaining 992 calls require explicit review and authorization. The overall
-planning target is 4,096 new reviewed distinct sentences from 10,240 requested
-lines, a 40% yield, alongside 792 previously approved originals. A shortfall
-does not authorize backfill or weaker checks. The scale entry point requires
-a later committed strategic decision bound to the exact frozen plan and
-completed pilot snapshot digests. This work order contains no such decision.
+Under operator direction, the supervising reviewer initially authorized a
+32-call text-only pilot at ten requested lines per call within a frozen
+1,024-cell plan. The reviewed scale amendment superseded the pilot-only
+decision and authorized the remaining 992 calls. The committed scale
+decision binds the original plan, completed pilot snapshot, and exact
+prompt suffix. The planning target is 4,096 new reviewed distinct sentences
+from 10,240 requested lines, alongside 792 previously approved originals.
+A shortfall does not authorize backfill or weaker checks.
 
 Use the same operator-authorized private Mistral 5 Nano profile as
 WO0051, whose generator is pinned at `55d9d27469a126cb7a64e1691ab51b77ccc46d96`
@@ -60,7 +59,7 @@ The user-designated ignored run root has mode 0700. Use:
   and aggregate receipt. `snapshot.json` binds both files and the frozen plan
   by SHA-256. The snapshot contains no endpoint, private alias or credential.
 
-The pilot remains `DRAFT`. Reuse the pinned WO0051 screening logic and the
+The WO0057 generation outputs remain `DRAFT`. Reuse the pinned WO0051 screening logic and the
 repository record validator. Full structural and fuzzy validation, local
 protected-reference and prior-pool overlap checks, and independent row-by-row
 linguistic review remain prerequisites to admission. The delegated AI review
