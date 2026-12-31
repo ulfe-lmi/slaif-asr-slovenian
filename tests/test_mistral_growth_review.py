@@ -32,7 +32,7 @@ class GrowthReviewTest(unittest.TestCase):
         with TemporaryDirectory() as name:
             root = Path(name)
             with patch.object(review, "approved_originals", return_value=(
-                    {"plan_sha256": "plan", "snapshot_receipt_sha256": "receipt"},
+                    {"plan_sha256": "plan", "snapshot_receipt_sha256": "receipt", "snapshot_name": "checkpoint-0768"},
                     b'{"candidate_id":"fixture"}\n', b'{"outcome":"ACCEPT"}\n')):
                 review.freeze(root, "final")
             receipt_sha = dq.sha256_file(root / "frozen/freeze.json")
@@ -41,6 +41,37 @@ class GrowthReviewTest(unittest.TestCase):
             (root / "frozen/reviewed-originals.local.jsonl").write_text("different")
             with self.assertRaises(ValueError):
                 review.read_frozen(root, "final", receipt_sha)
+
+    def test_earlier_checkpoint_can_freeze_after_later_drafts_arrive(self):
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            early = b'{"candidate_id":"fixture"}\n'
+            late = early + b'{"candidate_id":"later-draft"}\n'
+            early_sha, late_sha = map(review.digest_line, (early, late))
+            snapshots = root / "snapshots"
+            snapshots.mkdir()
+            (snapshots / f"{early_sha}.local.jsonl").write_bytes(early)
+            (snapshots / f"{late_sha}.local.jsonl").write_bytes(late)
+            state = {"source_sha256": early_sha, "snapshot_name": "checkpoint-0768", "eligible": ["fixture"]}
+            review.preserve_screen(root, state)
+            dq.atomic_write_json(root / "screen.local.json", {
+                "source_sha256": late_sha, "snapshot_name": "checkpoint-0896", "eligible": ["fixture", "later-draft"],
+            })
+            decisions = {"fixture": {"outcome": "ACCEPT", "original_row_sha256": review.digest_line(early)}}
+            with patch.object(review, "TARGET", 1), patch.object(review, "decisions", return_value=decisions):
+                chosen, originals, _ = review.approved_originals(root, early_sha)
+            self.assertEqual(chosen, state)
+            self.assertEqual(originals, early)
+
+    def test_novelty_reports_counts_without_listing_word_types(self):
+        def row(text):
+            return {"target_text": text, "domain": "sample-domain",
+                    "generation": {"register": "sample-register", "prompt_revision": review.PILOT_PROMPT}}, b""
+        result = review.novelty_metrics({"a": row("To je novo. Novo!")}, {"b": row("To je drugo.")})
+        self.assertEqual(result["new_only_word_types"], 1)
+        self.assertEqual(result["new_only_type_token_occurrences"], 2)
+        self.assertEqual(result["accepted_new_bank_word_types"], 3)
+        self.assertNotIn("novo", str(result))
 
     def test_mixed_cells_are_served_with_stable_balance(self):
         rows = {str(i): ({"domain": f"domain-{i % 3}", "generation": {"register": f"register-{i % 2}"}}, b"")

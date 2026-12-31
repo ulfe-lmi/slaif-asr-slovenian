@@ -189,3 +189,52 @@ wait "$joint_pid"
 The capsule binds every transferred original to an explicit acceptance and
 the final immutable generator snapshot. It carries a pending status. Both
 canonical reports must pass independently before text admission.
+
+## First qualifying checkpoint and lexical novelty
+
+The delegated reviewer may choose the first published scale checkpoint that
+contains 4,096 explicitly accepted originals. Freeze by the full candidate
+manifest digest of that checkpoint. Each private screen receipt is retained
+by digest alongside the byte-preserved snapshot. Reviews bind exact original
+row hashes. Later draft suffixes can be screened without altering the packet
+keys, reviews or frozen capsule. A different checkpoint cannot overwrite an
+existing freeze.
+
+Two originals withheld from the pilot batch because of pilot-only carrier
+concentration became reviewable after the larger checkpoint-0128
+distribution passed screening. They were never previously packeted or
+reviewed. Their original bytes and pilot provenance were preserved.
+
+Prepare CPU readiness without starting the official validators. Before
+freeze, readiness reports the exact staged prior, original decisions,
+protected indexes, holdout and unchanged configuration. After transfer of
+the frozen originals and their exact decisions, readiness also binds both
+projected training manifests and review sets by digest and produces
+`novelty.aggregate.json`.
+
+```bash
+python3.12 scripts/review_mistral_growth.py --root "$CPU_ADMISSION" readiness
+
+# After the delegated reviewer selects the qualifying checkpoint
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" freeze \
+  --final-sha256 "$QUALIFYING_CANDIDATE_SHA256"
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" readiness \
+  --final-sha256 "$QUALIFYING_CANDIDATE_SHA256" --freeze-sha256 "$FREEZE_SHA256"
+
+# Once the exact frozen capsule is staged on the CPU host
+python3.12 scripts/review_mistral_growth.py --root "$CPU_ADMISSION" readiness \
+  --final-sha256 "$QUALIFYING_CANDIDATE_SHA256" --freeze-sha256 "$FREEZE_SHA256"
+```
+
+The novelty report counts distinct normalized whitespace-delimited word
+types in the entire pinned 32,792-text prior bank and the frozen accepted
+bank. It reports shared and new-only type counts, their share and occurrence
+counts, affected row counts, and accepted domain, register and prompt-revision
+distributions. It emits no word lists or excerpts. Normalized word forms
+can include inflections and proper names. They do not measure semantic
+novelty, linguistic quality, or ASR benefit. Domain and register distributions
+use provenance labels that remain provisional. The full banks differ in size.
+This analysis does not affect screening or acceptance.
+
+Do not start either canonical validation command until explicitly instructed.
+Readiness and novelty reports are not official admissions.

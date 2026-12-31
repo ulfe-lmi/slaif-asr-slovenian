@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 from slaif_asr import data_quality as dq
 from slaif_asr.config import REPO_ROOT
+from slaif_asr.real_eval import NORMALIZER_VERSION
 
 TARGET = 4096
 PRIOR_ROWS = 32792
@@ -228,12 +229,26 @@ def decisions(root):
     return result
 
 
-def current(root):
-    state = dq.load_json(root / "screen.local.json")
+def snapshot_rows(root, state):
     path = root / "snapshots" / f"{state['source_sha256']}.local.jsonl"
     if dq.sha256_file(path) != state["source_sha256"]:
         raise ValueError("Snapshot changed")
     return state, read_rows(path.read_bytes())
+
+
+def current(root):
+    return snapshot_rows(root, dq.load_json(root / "screen.local.json"))
+
+
+def preserve_screen(root, state):
+    directory = root / "screen-receipts"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    receipt = directory / f"{state['source_sha256']}.json"
+    if receipt.exists():
+        if dq.load_json(receipt) != state:
+            raise ValueError("A published checkpoint screen cannot be replaced")
+    else:
+        dq.atomic_write_json(receipt, state)
 
 
 def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
@@ -278,6 +293,9 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         raise ValueError("Snapshot outside WO0057 bounds")
     if (root / "screen.local.json").exists():
         state, old = current(root)
+        preserve_screen(root, state)
+        if expected_sha == state["source_sha256"]:
+            return
         previous = root / "snapshots" / f"{state['source_sha256']}.local.jsonl"
         if plan_sha != state["plan_sha256"] or not raw.startswith(previous.read_bytes()) or any(
             key not in rows or rows[key][1] != line for key, (_, line) in old.items()
@@ -389,11 +407,13 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         registers = Counter(rows[key][0]["generation"]["register"] for key in kept)
         short_questions = sum(rows[key][0]["target_text"].endswith("?")
                               and len(dq.surface_form(rows[key][0]["target_text"]).split()) <= 11 for key in kept)
-    dq.atomic_write_json(root / "screen.local.json", {
+    state = {
         "source_sha256": expected_sha, "plan_sha256": plan_sha, "labels": labels,
         "snapshot_receipt_sha256": dq.sha256_file(receipt_path), "snapshot_name": folder.name,
         "pilot_ids": sorted(pilot_ids), "eligible": kept, "excluded": rejects,
-    })
+    }
+    preserve_screen(root, state)
+    dq.atomic_write_json(root / "screen.local.json", state)
     dq.atomic_write_json(root / "screen.aggregate.json", {
         "status": "REVIEW_PENDING", "source_sha256": expected_sha, "plan_sha256": plan_sha,
         "scale_revision": None if pilot else SCALE_REVISION,
@@ -596,9 +616,16 @@ def record_packet(root, args):
 
 
 def approved_originals(root, final_sha):
-    state, rows = current(root)
-    if final_sha != state["source_sha256"] or state["snapshot_name"] != "checkpoint-1024":
-        raise ValueError("Review rows have not been reconciled to the final generation snapshot")
+    if not re.fullmatch(r"[a-f0-9]{64}", final_sha):
+        raise ValueError("A full published checkpoint hash is required")
+    state = dq.load_json(root / "screen.local.json")
+    if final_sha != state["source_sha256"]:
+        state = dq.load_json(root / "screen-receipts" / f"{final_sha}.json")
+    if final_sha != state["source_sha256"] or state["snapshot_name"] not in {
+        f"checkpoint-{count:04d}" for count in range(128, 1025, 128)
+    }:
+        raise ValueError("Review rows have not been reconciled to a published scale checkpoint")
+    _, rows = snapshot_rows(root, state)
     ledger = decisions(root)
     accepted = [key for key in rows if key in ledger and ledger[key]["outcome"] == "ACCEPT"]
     if len(accepted) != TARGET or not set(accepted) <= set(state["eligible"]):
@@ -618,6 +645,7 @@ def freeze(root, final_sha):
     receipt = {
         "work_order": "0058", "status": "REVIEWED_PENDING_CANONICAL_VALIDATION",
         "source_sha256": final_sha, "plan_sha256": state["plan_sha256"],
+        "checkpoint": state["snapshot_name"], "screen_sha256": dq.canonical_json_sha256(state),
         "snapshot_receipt_sha256": state["snapshot_receipt_sha256"],
         "scale_approval_sha256": SCALE_APPROVAL_SHA, "accepted_rows": TARGET,
         "reviewed_originals_sha256": digest_line(originals),
@@ -652,18 +680,93 @@ def read_frozen(root, final_sha, freeze_sha):
     return originals, reviews
 
 
-def validate(root, scope, final_sha, freeze_sha=None):
-    if freeze_sha:
-        originals, new_reviews = read_frozen(root, final_sha, freeze_sha)
-    else:
-        _, originals, new_reviews = approved_originals(root, final_sha)
-    rows, ledger = read_rows(originals), read_rows(new_reviews)
+def checked_review_rows(originals, reviews):
+    rows, ledger = read_rows(originals), read_rows(reviews)
     if len(rows) != TARGET or rows.keys() != ledger.keys() or any(
         ledger[key][0]["outcome"] != "ACCEPT"
         or ledger[key][0]["original_row_sha256"] != digest_line(line)
         for key, (_, line) in rows.items()
     ):
         raise ValueError("Frozen review coverage or unchanged original hashes differ")
+    return rows
+
+
+def novelty_metrics(new, prior):
+    prior_types = {word for row, _ in prior.values() for word in dq.surface_form(row["target_text"]).split()}
+    new_tokens = [dq.surface_form(row["target_text"]).split() for row, _ in new.values()]
+    new_types = {word for words in new_tokens for word in words}
+    additions = new_types - prior_types
+    return {
+        "normalizer": NORMALIZER_VERSION,
+        "prior_rows": len(prior), "accepted_new_rows": len(new),
+        "prior_word_types": len(prior_types), "accepted_new_bank_word_types": len(new_types),
+        "new_only_word_types": len(additions), "shared_word_types": len(new_types & prior_types),
+        "combined_word_types": len(prior_types | new_types),
+        "accepted_new_token_count": sum(map(len, new_tokens)),
+        "new_only_type_token_occurrences": sum(word in additions for words in new_tokens for word in words),
+        "accepted_rows_with_new_only_type": sum(any(word in additions for word in words) for words in new_tokens),
+        "new_only_share_of_accepted_bank_types": round(len(additions) / max(1, len(new_types)), 6),
+        "prior_vocabulary_growth_fraction": round(len(additions) / max(1, len(prior_types)), 6),
+        "accepted_domain_distribution": dict(Counter(row["domain"] for row, _ in new.values())),
+        "accepted_register_distribution": dict(Counter(row["generation"]["register"] for row, _ in new.values())),
+        "accepted_prompt_revision_distribution": dict(Counter(row["generation"]["prompt_revision"] for row, _ in new.values())),
+        "accepted_domain_register_cells": len({(row["domain"], row["generation"]["register"]) for row, _ in new.values()}),
+    }
+
+
+def project(rows):
+    return joins(*((json.dumps({**row, "partition_role": ROLE}, ensure_ascii=False, sort_keys=True) + "\n").encode()
+                   for row, _ in rows.values()))
+
+
+def readiness(root, final_sha=None, freeze_sha=None):
+    prior_rows, holdout, prior_bytes, joint_prior_reviews, holdout_reviews, indexes = verify_prior(root)
+    result = {
+        "work_order": "0058", "status": "PRIOR_STAGED_WAITING_FOR_FREEZE",
+        "canonical_validation": "NOT_RUN",
+        "config_sha256": dq.canonical_json_sha256(dq.load_json(POLICY)),
+        "prior_input_sha256": PINS,
+        "prior_training_text_sha256": digest_line(prior_bytes),
+        "prior_rows": len(prior_rows), "holdout_rows": len(holdout),
+        "expected_training_rows": {"new": TARGET, "joint": PRIOR_ROWS + TARGET},
+        "protected_indexes": [index.public_identity() for index in indexes],
+    }
+    if bool(final_sha) != bool(freeze_sha):
+        raise ValueError("Frozen readiness needs both digests")
+    if freeze_sha:
+        originals, decisions_data = read_frozen(root, final_sha, freeze_sha)
+        accepted = checked_review_rows(originals, decisions_data)
+        if accepted.keys() & (prior_rows.keys() | holdout.keys()):
+            raise ValueError("Frozen accepted IDs overlap an existing partition")
+        new_projected = project(accepted)
+        novelty = novelty_metrics(accepted, prior_rows)
+        novelty.update({
+            "source_sha256": final_sha, "freeze_sha256": freeze_sha,
+            "prior_training_text_sha256": result["prior_training_text_sha256"],
+            "scope": "accepted original texts only, before canonical validation",
+        })
+        dq.atomic_write_json(root / "novelty.aggregate.json", novelty)
+        result.update({
+            "status": "FROZEN_INPUTS_READY_AWAITING_VALIDATION_AUTHORIZATION",
+            "source_sha256": final_sha, "freeze_sha256": freeze_sha,
+            "novelty_report_sha256": dq.sha256_file(root / "novelty.aggregate.json"),
+            "scopes": {
+                "new": {"training_text_sha256": digest_line(new_projected),
+                        "reviews_sha256": digest_line(joins(holdout_reviews, decisions_data))},
+                "joint": {"training_text_sha256": digest_line(joins(prior_bytes, new_projected)),
+                          "reviews_sha256": digest_line(joins(joint_prior_reviews, decisions_data))},
+            },
+        })
+    dq.atomic_write_json(root / "canonical-readiness.aggregate.json", result)
+    print(result["status"])
+
+
+def validate(root, scope, final_sha, freeze_sha=None):
+    if freeze_sha:
+        originals, new_reviews = read_frozen(root, final_sha, freeze_sha)
+    else:
+        _, originals, new_reviews = approved_originals(root, final_sha)
+    rows = checked_review_rows(originals, new_reviews)
     _, _, prior, all_reviews, holdout_reviews, _ = verify_prior(root)
     source = root / "prior"
     config = dq.load_json(POLICY)
@@ -671,9 +774,7 @@ def validate(root, scope, final_sha, freeze_sha=None):
         staging = Path(staging)
         train = staging / "train.jsonl"
         reviews = staging / "reviews.jsonl"
-        addon = joins(*((json.dumps({**row, "partition_role": ROLE},
-                                    ensure_ascii=False, sort_keys=True) + "\n").encode()
-                         for row, _ in rows.values()))
+        addon = project(rows)
         train.write_bytes(joins(prior if scope == "joint" else b"", addon))
         reviews.write_bytes(joins(all_reviews if scope == "joint" else holdout_reviews, new_reviews))
         report, issues = dq.validate_corpus(
@@ -720,6 +821,9 @@ def main():
     review.add_argument("--reviewer", required=True)
     review.add_argument("--date", required=True)
     sub.add_parser("status")
+    ready = sub.add_parser("readiness")
+    ready.add_argument("--final-sha256")
+    ready.add_argument("--freeze-sha256")
     frozen = sub.add_parser("freeze")
     frozen.add_argument("--final-sha256", required=True)
     final = sub.add_parser("validate")
@@ -744,6 +848,8 @@ def main():
             print(json.dumps(review_status(root), sort_keys=True))
         elif args.stage == "freeze":
             freeze(root, args.final_sha256)
+        elif args.stage == "readiness":
+            readiness(root, args.final_sha256, args.freeze_sha256)
         else:
             validate(root, args.scope, args.final_sha256, args.freeze_sha256)
 
