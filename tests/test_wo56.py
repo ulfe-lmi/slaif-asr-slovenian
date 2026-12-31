@@ -5,7 +5,6 @@ import importlib.util
 import io
 import json
 import sys
-import subprocess
 from contextlib import redirect_stdout
 import tempfile
 import unittest
@@ -178,16 +177,25 @@ class FidelityTests(unittest.TestCase):
         self.assertEqual([row["clip"] for row in sampled], controls)
 
     def test_original_readiness_does_not_cover_corrected_guard(self):
-        old = canonical_sha({
-            path: hashlib.sha256(subprocess.check_output(
-                ["git", "-C", str(ROOT), "show", f"{PRE_AUDIT_PROBE_COMMIT}:{path}"]
-            )).hexdigest() for path in RUNNER_FILES
-        })
+        # The CI checkout is shallow. Stand in for the historical runner's
+        # exact guard values without requiring its Git objects in this unit test.
+        blobs = {path: (ROOT / path).read_bytes() for path in RUNNER_FILES}
+        script = "scripts/run_wo56.py"
+        blobs[script] = blobs[script].replace(b"MAX_SAMPLES = 21 * 16_000", b"MAX_SAMPLES = 20 * 16_000")
+        blobs[script] = blobs[script].replace(b"MAX_TOKENS = 131", b"MAX_TOKENS = 128")
+        old = canonical_sha({path: hashlib.sha256(blob).hexdigest() for path, blob in blobs.items()})
         previous = {"runner_sha256": old, "cuda": "12.6"}
         current = {"runner_sha256": "new", "cuda": "12.6"}
-        self.assertFalse(readiness_matches(previous, current))
-        self.assertFalse(readiness_matches(previous, {**current, "cuda": "12.2"}))
-        self.assertFalse(readiness_matches({**previous, "runner_sha256": "unknown"}, current))
+
+        def historical_blob(command):
+            revision, path = command[-1].split(":", 1)
+            self.assertEqual(revision, PRE_AUDIT_PROBE_COMMIT)
+            return blobs[path]
+
+        with patch("run_wo56.subprocess.check_output", side_effect=historical_blob):
+            self.assertFalse(readiness_matches(previous, current))
+            self.assertFalse(readiness_matches(previous, {**current, "cuda": "12.2"}))
+            self.assertFalse(readiness_matches({**previous, "runner_sha256": "unknown"}, current))
 
 
 class ManifestTests(unittest.TestCase):
