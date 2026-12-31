@@ -510,6 +510,22 @@ def issue_packets(root, size, count):
         write_packet(root, state, rows, keys[start:start + size], len(packets) + start // size + 1)
 
 
+def review_status(root):
+    state = dq.load_json(root / "screen.local.json")
+    ledger = decisions(root)
+    existing = {entry["candidate_id"] for packet in packet_keys(root) for entry in packet["rows"]}
+    available = min(len(set(state["eligible"]) - existing), packet_budget(existing, ledger))
+    return {
+        "snapshot_name": state.get("snapshot_name", "pilot-snapshot"),
+        "issued": len(existing),
+        "not_yet_decided": len(existing - ledger.keys()),
+        "deferred": sum(row["outcome"] == "DEFER" for row in ledger.values()),
+        "accepted": sum(row["outcome"] == "ACCEPT" for row in ledger.values()),
+        "rejected": sum(row["outcome"] not in {"ACCEPT", "DEFER"} for row in ledger.values()),
+        "available_to_issue": available,
+    }
+
+
 def dispositions(message, indexes):
     entered = {}
     rest = False
@@ -644,6 +660,7 @@ def main():
     review.add_argument("--reviewer-type", choices=("human", "AI"), required=True)
     review.add_argument("--reviewer", required=True)
     review.add_argument("--date", required=True)
+    sub.add_parser("status")
     final = sub.add_parser("validate")
     final.add_argument("--scope", choices=("new", "joint"), required=True)
     final.add_argument("--final-sha256", required=True)
@@ -652,7 +669,7 @@ def main():
     root = args.root
     private(root, 0o700)
     with (root / ".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH if args.stage == "validate" else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_SH if args.stage in {"status", "validate"} else fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.stage == "stage-prior":
             stage_prior(root, args.source)
         elif args.stage == "screen":
@@ -661,6 +678,8 @@ def main():
             issue_packets(root, args.size, args.count)
         elif args.stage == "record":
             record_packet(root, args)
+        elif args.stage == "status":
+            print(json.dumps(review_status(root), sort_keys=True))
         else:
             validate(root, args.scope, args.final_sha256)
 
