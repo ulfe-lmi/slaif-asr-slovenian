@@ -33,6 +33,13 @@ The validator requires a separate local JSONL review file keyed by
 `REVISE_AND_REREVIEW` leave the corpus in `DRAFT`; rejection outcomes produce
 `TEXT_REJECTED`.
 
+Stage 7 and Section 11.3 of the
+[training-data constitution](training-data-constitution.md) govern reviewer
+authorization, provenance, and hash binding outside the validator. Under
+Work Order 0054, the authorized AI reviewer may supply row-level decisions
+for synthetic Slovenian candidate text. Preserve all outcomes locally and
+rerun the collection checks on any accepted subset.
+
 The public report contains aggregate review counts and candidate IDs for
 machine triage. It does not contain reviewer identities or raw review comments.
 
