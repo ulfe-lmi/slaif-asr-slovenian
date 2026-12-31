@@ -489,7 +489,8 @@ def replay(args, recipe: dict, checkpoint: Path, splits: dict, output: Path, *, 
     monitor = NvidiaSmiMonitor(physical_gpu_index="1", output_csv=monitor_file, interval_seconds=0.5)
     monitor.start()
     try:
-        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       pass_fds=(args.gpu_lock_fd,))
     finally:
         monitor.stop()
     elapsed = time.monotonic() - start
@@ -618,10 +619,21 @@ def save_recovery(args, torch, *, model, optimizer, completed_round, lock_sha, h
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(pending, path)
-    atomic_write_json(recovery / "complete.local.json", {
-        "slot": completed_round % 2, "round": completed_round, "sha256": file_sha256(path),
-        "lock_sha": lock_sha,
-    })
+    marker = recovery / "complete.local.json"
+    marker_pending = recovery / "complete-pending.local.json"
+    with marker_pending.open("w", encoding="utf-8") as stream:
+        json.dump({"slot": completed_round % 2, "round": completed_round,
+                   "sha256": file_sha256(path), "lock_sha": lock_sha}, stream, sort_keys=True)
+        stream.flush()
+        os.fsync(stream.fileno())
+    # Persist the new slot before publishing a marker that refers to it.
+    directory_fd = os.open(recovery, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory_fd)
+        os.replace(marker_pending, marker)
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
 
 
 def recover(args, torch, model, optimizer, *, lock_sha: str, round_length: int) -> tuple:
@@ -640,7 +652,10 @@ def recover(args, torch, model, optimizer, *, lock_sha: str, round_length: int) 
     state = torch.load(path, weights_only=False, map_location="cpu")
     if (state["lock_sha"] != lock_sha or state["completed_round"] != completed
             or state["scheduler"] is not None or len(state["history"]) != completed
-            or state["otf_next_exposure"] != completed * round_length):
+            or state["otf_next_exposure"] != completed * round_length
+            or any(row["round"] != index or row["exposures"] != round_length
+                   or row["steps"] != round_length // BATCH
+                   for index, row in enumerate(state["history"], 1))):
         raise ValueError("Recovery state is inconsistent with locked schedule")
     model.load_state_dict(state["model"], strict=True)
     buffers = dict(model.named_buffers())
@@ -889,6 +904,7 @@ def main() -> None:
         # Hold the same lock coordinated with WO0055 before any CUDA query.
         with args.gpu_lock.open("r+") as device_lock:
             fcntl.flock(device_lock, fcntl.LOCK_EX)
+            args.gpu_lock_fd = device_lock.fileno()
             if args.stage == "probe":
                 probe(args, recipe, identity)
             else:
