@@ -34,9 +34,10 @@ Use only local synthesis with the eight fixed presets. [Pinned Supertonic licens
 The separate [WO0054 aggregate report](../data-reports/0054-ai-linguistic-review-validation.json)
 records 794 unchanged AI-approved Mistral candidate texts validated alongside
 96 independently human-reviewed holdout texts. The other 710 recommendations
-were 204 label checks, 155 revisions and 351 set-asides. Mistral rights and
-project admission remain unresolved. No Mistral text or suggestion enters
-WO0055 or WO0056.
+were 204 label checks, 155 revisions and 351 set-asides. A subsequent
+operator decision confirmed internal rights for the 794 original texts.
+The [separate supplement](0055-supplement-mistral-clean-views.md) has its own
+combined validation and approval gates. The 64,000-row base run remains GaMS-only.
 
 ## Intake and render
 

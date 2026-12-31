@@ -4,10 +4,17 @@
   "corpus_id": "sl-mistral-expanded-v1",
   "original_rows": 1504,
   "original_sha256": "9f0651c2f9809d80c29cc31ca32affc0d3d4817450ffeba3a192dd76a8a7e782",
-  "reviewer": {"type": "AI", "model_and_effort": "GPT-6.3 Astra high"},
+  "reviewer": {
+    "type": "AI",
+    "model_and_effort": "GPT-6.3 Astra high"
+  },
   "linguistically_approved_unchanged": 794,
   "human_approved_candidate_rows": 0,
-  "other_advisory_recommendations": {"check_label": 204, "revise": 155, "set_aside": 351},
+  "other_advisory_recommendations": {
+    "check_label": 204,
+    "revise": 155,
+    "set_aside": 351
+  },
   "other_rows_outside_approval": 710,
   "independent_human_reviewed_holdout_rows": 96,
   "validator": {
@@ -22,8 +29,22 @@
     "fuzzy_pairs_requiring_review": 0
   },
   "licensing": "unverified-local-review-only",
-  "project_admission": "PENDING_RIGHTS_AND_PROJECT_GATES",
+  "project_admission": "PENDING_PROJECT_GATES",
   "tts_authorized": false,
   "training_authorized": false,
-  "used_by_wo0055": false
+  "scoped_rights_update": {
+    "date": "2026-12-31",
+    "authority": "OPERATOR_CONFIRMED",
+    "artifact_sha256": "42b998338222dfc65b42b1840716c5419180691d50fc506177592103cc2482ad",
+    "rows": 794,
+    "deployment": "operator-attested Mistral 5 Nano on research infrastructure",
+    "weight_revision": null,
+    "internal_tts": true,
+    "internal_asr_training": true,
+    "distillation_permitted": true,
+    "publication_authorized": false,
+    "original_alias_and_license_metadata_preserved": true,
+    "actual_usage": "text outputs only, RNNT ASR loss"
+  },
+  "used_by_wo0055_base": false
 }
