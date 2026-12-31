@@ -92,9 +92,13 @@ receipt digest, byte-prefix stability, and uniqueness of candidate IDs and
 screened surface forms. The final WO0058 handoff uses `checkpoint-1024/`
 within the authorized private run directory.
 
-The supervising reviewer flagged repetitive causal endings, helper-like
-speech and agreement errors in the pilot, and found 317 of its 319 draft
-rows linguistically eligible. The amended prompt addresses those findings.
+In the initial pilot review, 317 of 319 drafts passed the structural
+prefilter. Of those 317, the supervising reviewer linguistically approved
+179 unchanged and rejected 138. The two pilot-only concentration
+exclusions became reviewable at 128 calls, when the larger distribution
+passed the concentration check. The reviewer flagged repetitive causal
+endings, helper-like speech, and agreement errors. The amended prompt
+addresses those findings.
 WO0057 classifies all 9,242 rows as `DRAFT`. WO0058 owns the independent
 row review, structural and fuzzy validation, prior-pool overlap checks,
 and the review yield against the 4,096 target. The 792 previously approved

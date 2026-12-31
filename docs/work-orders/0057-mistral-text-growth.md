@@ -104,8 +104,12 @@ policy. Resumption submits only calls without a persisted receipt.
 
 ## Reviewed scale amendment
 
-The supervising reviewer found 317 eligible pilot rows and authorized up to
-992 further calls under operator direction. The remaining requests append
+Of 319 pilot drafts, 317 passed the initial structural prefilter. The
+supervising reviewer linguistically approved 179 of those 317 unchanged
+and rejected 138. The two pilot-only concentration exclusions became
+reviewable at 128 calls, when the larger distribution passed the
+concentration check. The supervising reviewer authorized up to 992
+further calls under operator direction. The remaining requests append
 the exact UTF-8 suffix in the runner to their frozen base prompts. The
 committed scale decision binds the suffix digest, revision, original plan,
 and pilot snapshot. The suffix asks for direct conversational speech,
