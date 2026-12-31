@@ -10,7 +10,7 @@ import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from itertools import batched
+from itertools import islice
 from pathlib import Path
 from typing import Iterator
 
@@ -180,7 +180,8 @@ def verified_waveform_rows(manifest: Path, workers: int) -> Iterator[tuple[dict,
     with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
         # Keep memory and queued work bounded. map yields in manifest order,
         # regardless of which worker finishes a waveform first.
-        for block in batched(json_rows(manifest), WAV_VERIFY_BLOCK):
+        entries = json_rows(manifest)
+        while block := tuple(islice(entries, WAV_VERIFY_BLOCK)):
             paths = ((row["audio_filepath"], row["native_audio_filepath"]) for row in block)
             yield from zip(block, pool.map(inspect_waveform_pair, paths, chunksize=4), strict=True)
 
