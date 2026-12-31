@@ -1,0 +1,48 @@
+{
+  "work_order": "0055",
+  "scope": "DIAGNOSTIC_ONLY",
+  "selector_revision": "17a0917dd42517fba2037a07160c64cde843bc40",
+  "original_source_rows": 64000,
+  "original_official_base_check": "ABORTED",
+  "original_official_joint_check": "ABORTED",
+  "original_prefix_diagnostic": {
+    "base_status": "TEXT_REJECTED",
+    "joint_status": "TEXT_REJECTED",
+    "fuzzy_findings": 7244,
+    "distinct_fuzzy_pairs": 2292,
+    "carrier_stripped_collision_findings": 24,
+    "concentration_findings": 4
+  },
+  "curated_source_rows": 32000,
+  "curated_v4_inherited_rows": 8160,
+  "curated_v5_addition_rows": 23840,
+  "represented_source_strata": 80,
+  "historical_blind_flags_excluded": 15,
+  "selected_sha256": "27fe9c4171dc46049c99b25c2e1d4e0ac278c6decc20e37ac7467799eceff038",
+  "selected_original_human_review_sha256": "7087c1bd7f0e95acc564d2b385c6941aef8747c6e94960b81cc9fcf0053b7310",
+  "membership_sha256": "ff265f885783925d59eee11ac4b9b5f31199ab87dfe69976a712519a2568bbf6",
+  "canonical_base": {
+    "status": "TEXT_ACCEPTED",
+    "report_sha256": "c8a1c319514054123d911f07819141617dad0803c32f839bb8d152369e77835a",
+    "training_side_rows": 32000,
+    "holdout_rows": 96,
+    "original_review_decisions": 32096,
+    "wall_seconds": 367,
+    "protected_overlap_count": 0,
+    "cross_partition_overlap_count": 0,
+    "fuzzy_review_findings": 0
+  },
+  "canonical_joint": {
+    "status": "TEXT_ACCEPTED",
+    "report_sha256": "043214a730c227abfd4d06c5b4c392c9d22065ab3b1c11451236e4d1aae8b1be",
+    "training_side_rows": 32792,
+    "holdout_rows": 96,
+    "original_review_decisions": 32888,
+    "wall_seconds": 369,
+    "protected_overlap_count": 0,
+    "cross_partition_overlap_count": 0,
+    "fuzzy_review_findings": 0
+  },
+  "original_prefix_and_quarantine_digests_reproduced": true,
+  "training_authorized": false
+}
