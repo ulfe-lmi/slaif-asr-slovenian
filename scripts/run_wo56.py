@@ -36,7 +36,7 @@ from slaif_asr.batched_streaming import (
     newest_streaming_output, parse_monitor_csv, parse_sentinel_predictions,
     validate_prediction_ids, write_nemo_manifest,
 )
-from slaif_asr.data_quality import canonical_json_sha256
+from slaif_asr.data_quality import canonical_json_sha256, load_protected_index
 from slaif_asr.real_eval import atomic_write_json, normalize_sl_asr_text
 from slaif_asr.tts import validate_wav
 
@@ -50,6 +50,10 @@ PIPER = "sl-corpus-v2-independent-synthetic-holdout-v1"
 SUPERTONIC = "sl-corpus-v2-supertonic3-multivoice-v1"
 HOLDOUT_SHA = "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5"
 GATES = {"fleurs-sl-si-test-full-v2": 834, "artur-j-public-gate-v1": 256}
+PROTECTED_INDEX_SHA = {
+    "artur-j-public-gate-v1.index.json": "514aabe4a7b76aa93223a7543d59ad3758860fa2873e4f8122b35e1236a6eaad",
+    "fleurs-sl-si-test-full-v2.index.json": "a5467700d3118c3082985b75b4219d722769b8f5714a8734488e8e806121786b",
+}
 CORE_PREFIXES = ("decoder.", "joint.", "encoder.layers.", "prompt_kernel.")
 PRE_AUDIT_PROBE_COMMIT = "bf9d21feea7ccfbff15df80443e20bd13a441da3"
 RUNNER_FILES = (
@@ -141,7 +145,8 @@ def v5_inputs(args) -> tuple:
     primary = read_json(args.wo55_certificate)
     count, projection = verify_projection(args.original_text, args.exclusions, args.text)
     validate_wo55(primary, args.manifest, args.text_validation, projection)
-    validate_text_receipt(read_json(args.text_validation), count, projection["projected_text_sha256"])
+    validate_text_receipt(read_json(args.text_validation), count, projection["projected_text_sha256"],
+                          args.protected_index, primary["input_sha256"])
     base, originals = read_clips(args.manifest, args.text, rows=count)
     identities = {
         "wo55_certificate_sha256": file_sha256(args.wo55_certificate),
@@ -156,7 +161,8 @@ def supplement_options(args) -> tuple:
             args.supplement_selected, args.supplement_rights, args.supplement_standalone_validation)
 
 
-def validate_text_receipt(report: dict, count: int, text_sha: str) -> None:
+def validate_text_receipt(report: dict, count: int, text_sha: str,
+                          index_paths: list[Path], certificate_inputs: dict) -> None:
     checks = {"retired_hash_checks", "record_schema", "metadata_leakage", "fingerprints",
               "carrier_detection", "template_family_discovery", "cross_partition",
               "fuzzy_similarity", "protected_indexes", "linguistic_review"}
@@ -173,11 +179,20 @@ def validate_text_receipt(report: dict, count: int, text_sha: str) -> None:
     indexes = report["protected_indexes"]
     if {entry["gate_id"] for entry in indexes} != set(GATES) or len(indexes) != len(GATES):
         raise ValueError("Text validation lacks both original protected-only indexes")
+    if len(index_paths) != len(GATES) or {path.name for path in index_paths} != PROTECTED_INDEX_SHA.keys():
+        raise ValueError("Provide both pinned private protected indexes")
+    expected = {}
+    for path in index_paths:
+        if file_sha256(path) != PROTECTED_INDEX_SHA[path.name] or certificate_inputs.get(path.name) != PROTECTED_INDEX_SHA[path.name]:
+            raise ValueError("Wrong pinned protected index digest")
+        checked = load_protected_index(path).public_identity()
+        expected[checked["gate_id"]] = checked
     for entry in indexes:
         gate = entry["gate_id"]
         metadata = read_json(ROOT / "docs/evaluation-gates" / f"{gate}.metadata.json")
-        if (entry["manifest_sha256"] != metadata["manifest_sha256"]
-                or entry["metadata_manifest_sha256"] != metadata["manifest_sha256"]
+        # A relocated manifest can have different path bytes. The exact index
+        # and both original reference-manifest digests still must match.
+        if (entry != expected[gate] or entry["manifest_sha256"] != entry["metadata_manifest_sha256"]
                 or entry["reference_manifest_sha256"] != metadata["reference_manifest_sha256"]
                 or entry["metadata_reference_manifest_sha256"] != metadata["reference_manifest_sha256"]
                 or entry["row_count"] != GATES[gate]
@@ -223,7 +238,8 @@ def supplement_inputs(args) -> tuple:
     )
     if [{**row, "partition_role": "selected_training"} for row in added] != list(json_rows(args.supplement_selected)):
         raise ValueError("Supplement admitted text is not the fixed first 792 originals")
-    validate_text_receipt(read_json(args.supplement_standalone_validation), SUPPLEMENT_ROWS, selected_sha)
+    validate_text_receipt(read_json(args.supplement_standalone_validation), SUPPLEMENT_ROWS,
+                          selected_sha, args.protected_index, cert["input_sha256"])
     identities = {
         "supplement_certificate_sha256": file_sha256(args.supplement_certificate),
         "supplement_manifest_sha256": expected["manifest_sha256"],
@@ -248,7 +264,8 @@ def training_inputs(args, holdout: list[dict]) -> tuple:
             args.supplement_selected.read_bytes()
         ).hexdigest()
         combined_report = read_json(args.joint_validation)
-        validate_text_receipt(combined_report, len(originals) + SUPPLEMENT_ROWS, combined)
+        validate_text_receipt(combined_report, len(originals) + SUPPLEMENT_ROWS, combined,
+                              args.protected_index, read_json(args.wo55_certificate)["input_sha256"])
         if combined_report["protected_indexes"] != read_json(args.text_validation)["protected_indexes"]:
             raise ValueError("Joint text validation used different protected indexes")
         check_holdout_independence(added, holdout)
@@ -1023,6 +1040,7 @@ def main() -> None:
                  "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock",
                  "mediaatlas-checkpoint"):
         parser.add_argument(f"--{name}", type=Path)
+    parser.add_argument("--protected-index", action="append", type=Path, default=[])
     parser.add_argument("--audit-source", choices=("supplement", "v5"))
     parser.add_argument("--approved-commit")
     parser.add_argument("--resume", action="store_true")
