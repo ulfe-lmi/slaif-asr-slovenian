@@ -37,7 +37,7 @@ remain eligible. The prefilter uses the official fingerprints, a conservative
 with unchanged Jaccard scoring. The pilot also gets standalone structural
 checks before packets. These screens provide no linguistic approval.
 
-Course balance uses the provisional domain and register cells, with source
+Corpus balance uses the provisional domain and register cells, with source
 overflows constrained by the text checks. Rank equal cells by deterministic
 candidate hashing under `wo58` and interleave underrepresented domains and
 registers. Short questions are capped at one quarter of the target and

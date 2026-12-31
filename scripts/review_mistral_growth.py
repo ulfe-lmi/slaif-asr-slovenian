@@ -349,7 +349,18 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
     destination.mkdir(mode=0o700, exist_ok=True)
     dq.atomic_write_text(destination / f"{expected_sha}.local.jsonl", raw.decode("utf-8"))
     if pilot and kept:
-        pilot_precheck(root, rows, kept, config)
+        removed = prune_pilot_carriers(rows, kept, config)
+        if removed & issued:
+            raise ValueError("Pilot carrier repair would alter issued membership")
+        for key in removed:
+            rejects[key] = "pilot_carrier_concentration"
+        kept = [key for key in kept if key not in removed]
+        if kept:
+            pilot_precheck(root, rows, kept, config)
+        pilot_count = len(set(kept) & pilot_ids)
+        registers = Counter(rows[key][0]["generation"]["register"] for key in kept)
+        short_questions = sum(rows[key][0]["target_text"].endswith("?")
+                              and len(dq.surface_form(rows[key][0]["target_text"]).split()) <= 11 for key in kept)
     dq.atomic_write_json(root / "screen.local.json", {
         "source_sha256": expected_sha, "plan_sha256": plan_sha, "labels": labels,
         "pilot_ids": sorted(pilot_ids), "eligible": kept, "excluded": rejects,
@@ -361,6 +372,42 @@ def screen(root, source, expected_sha, pilot, plan_path, plan_sha):
         "registers": dict(registers), "short_questions": short_questions,
         "exclusion_counts": dict(Counter(rejects.values())),
     })
+
+
+def prune_pilot_carriers(rows, keys, config):
+    """Drop concentrated features before issuing any pilot review packet."""
+    active = set(keys)
+    features = {key: Counter(carrier_features(rows[key][0], config)) for key in keys}
+    counts = Counter()
+    members = defaultdict(set)
+    registers, domains = Counter(), Counter()
+    for key in keys:
+        row = rows[key][0]
+        counts.update(features[key])
+        for feature in features[key]:
+            members[feature].add(key)
+        registers[row["generation"]["register"]] += 1
+        domains[row["domain"]] += 1
+    settings = config["carrier_detection"]
+    priority = sorted(counts, key=repr)
+    while active:
+        largest = max(priority, key=counts.__getitem__, default=None)
+        if largest is None or counts[largest] < settings["min_count"] or (
+            counts[largest] / len(active) <= settings["max_fraction"]
+        ):
+            break
+        key = max(members[largest] & active, key=lambda member: (
+            registers[rows[member][0]["generation"]["register"]],
+            domains[rows[member][0]["domain"]],
+            features[member][largest],
+            dq.sha256_text(f"wo58-pilot-carrier:{member}"),
+        ))
+        active.remove(key)
+        row = rows[key][0]
+        counts.subtract(features[key])
+        registers[row["generation"]["register"]] -= 1
+        domains[row["domain"]] -= 1
+    return set(keys) - active
 
 
 def pilot_precheck(root, rows, kept, config):
