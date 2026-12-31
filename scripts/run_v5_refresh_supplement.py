@@ -92,9 +92,10 @@ def prepare_dependency(root, audio):
     return base.helper(audio)
 
 
-def render(root, audio, rows, provenance, args, commit):
+def render(root, audio, rows, provenance, args, commit, *, batch_plan=text.plan_batches,
+           label="WO0055 supplement"):
     if args.approved_commit != commit or not args.gpu_python or not args.assets:
-        raise ValueError("Reviewed supplement commit and pinned runtime paths required")
+        raise ValueError("Reviewed commit and pinned runtime paths required")
     wo53 = prepare_dependency(root, audio)
     config = st.load_supertonic_config()
     config["model"]["local_dir"] = str(args.assets.resolve(strict=True))
@@ -107,10 +108,10 @@ def render(root, audio, rows, provenance, args, commit):
         raise ValueError("Pinned environment or assets mismatch")
     lock_path = root / "gpu1.lock"
     base.private_path(lock_path, 0o600)
-    print("WO0055 supplement waiting for shared GPU1 lock", flush=True)
+    print(f"{label} waiting for shared GPU1 lock", flush=True)
     with lock_path.open("a") as gpu_lock:
         fcntl.flock(gpu_lock, fcntl.LOCK_EX)
-        print("WO0055 supplement acquired shared GPU1 lock", flush=True)
+        print(f"{label} acquired shared GPU1 lock", flush=True)
         uuid = base.physical_uuid()
         hardware = wo53.check_gpu(args.gpu_python)
         if base.physical_uuid() != uuid:
@@ -129,8 +130,8 @@ def render(root, audio, rows, provenance, args, commit):
         with GpuMonitor(monitor_path, physical_selector="1", interval_seconds=2):
             for wave in (1, 2):
                 start_wave = time.monotonic()
-                print(f"WO0055 supplement wave {wave} started", flush=True)
-                batches = text.plan_batches(rows, wave)
+                print(f"{label} wave {wave} started", flush=True)
+                batches = batch_plan(rows, wave)
                 wave_root = audio / f"wave-{wave}"
                 wave_root.mkdir(mode=0o700, exist_ok=True)
                 completed = base.completed_batches(audio, wave, batches, run)
@@ -144,7 +145,7 @@ def render(root, audio, rows, provenance, args, commit):
                             for future in futures:
                                 future.result()
                 base.completed_batches(audio, wave, batches, run, require_all=True)
-                print(f"WO0055 supplement wave {wave} complete in {time.monotonic()-start_wave:.1f} s", flush=True)
+                print(f"{label} wave {wave} complete in {time.monotonic()-start_wave:.1f} s", flush=True)
         atomic_write_json(audio / "render-summary.json", {
             "render_seconds": round(time.monotonic() - start, 3), "monitor": monitor_summary(monitor_path),
         })
