@@ -297,6 +297,15 @@ non-short row, leaves issuance paused for review.
 
 ## Frozen checkpoint-1024 outcome
 
+[WO0057 generation evidence (#65)](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/65)
+records 9,242 draft originals. The final WO0058 prefilter excluded 271,
+leaving 8,971 eligible for review. The reviewer explicitly graded 5,998.
+The other 2,973 eligible drafts remain unreviewed and unavailable for
+admission or downstream use. Packet 22 contained an execution-agent
+transcription error. The ledger was corrected back to the original reviewer
+instruction before freeze, with the superseded record and correction
+digests preserved privately.
+
 The delegated GPT-6.3 Astra high AI reviewer explicitly accepted 4,096
 unchanged originals and rejected 1,902. No decisions were deferred or
 pending. The accepted bank represents all 32 provisional domains, eight
@@ -311,3 +320,38 @@ The frozen bank added 3,697 normalized word types relative to the 32,792-text
 prior bank. The [sanitized evidence report](../data-reports/0058-mistral-growth-text-validation.json)
 records the scope and freeze digests, dispositions, distributions and
 lexical comparison. This result is limited to text-stage admission.
+
+## Verification for review
+
+On the reviewed branch, run the focused and full CPU checks in the Python
+3.12 environment. Check the validator and its config against the merge base
+so the operational prefilter changes cannot alter the canonical check.
+
+```bash
+python3.12 -m venv .venv
+export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=""
+.venv/bin/python -m unittest discover -s tests -p test_mistral_growth_review.py
+.venv/bin/python -m unittest discover -s tests
+git ls-files -z '*.py' | xargs -0 .venv/bin/python -m py_compile
+.venv/bin/python scripts/check_repository.py
+for script in scripts/*.sh; do bash -n "$script" || exit; done
+git diff --check origin/main...HEAD
+git diff --exit-code origin/main...HEAD -- slaif_asr/data_quality.py \
+  scripts/validate_training_corpus.py configs/data_quality
+```
+
+The Markdown link check verifies every relative target in this work order,
+and its Bash command blocks pass `bash -n`. The branch-history scan uses
+`git rev-list origin/main..HEAD`, `git diff-tree --name-only -r` and
+`git cat-file blob` to inspect every unique changed blob, including
+superseded versions. It checks for private paths, credentials, actual
+device identifiers, candidate IDs, forbidden corpus or model artifact
+extensions, binary blobs and files of 1 MiB or more. No matches were found.
+The repository has no configured standalone formatter, linter or static
+type checker. Those checks are unconfigured. GPU, audio and training
+tests are out of scope for this text-only work order.
+
+Final local Python 3.12.15 results were 10 focused tests passed and 540
+full-suite tests run in 192.709 seconds, with 9 skipped and no failures.
+Tracked Python compilation, repository hygiene, shell syntax, Markdown
+links, whitespace, and the unchanged-validator comparison passed.
