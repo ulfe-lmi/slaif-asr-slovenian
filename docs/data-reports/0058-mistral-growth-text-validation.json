@@ -1,0 +1,312 @@
+{
+  "canonical": {
+    "concurrent": true,
+    "environment": "isolated Python 3.12.16 CPU",
+    "freeze_sha256": "b04885940b9fde2d4a09ec96b76c09ba56cacff3f18dc3cde92c70cff86d44d5",
+    "novelty_report_sha256": "5c6c4aacf11d75ab6426b14224ad1fa6956a6980231fd977a41a06b9a82c61a2",
+    "scope_input_digests": {
+      "joint": {
+        "reviews_sha256": "475de24ce7da92ad286c45041318c17d5bb12aa8e1bd1dff4cd0a168e2700ffb",
+        "training_text_sha256": "7543dc60613a89b4dbc2bba2cf3ef4d95753cd00db7b93704888d8565ebb48c6"
+      },
+      "new": {
+        "reviews_sha256": "884cb4a92c5e179d983a0471d902ec502955bae0538e404db0de75fc5943ecac",
+        "training_text_sha256": "721fc0dc06050e98ba29d948ec1dddcfc9a7e491240db5a04b7180d6caa5c4aa"
+      }
+    },
+    "scopes": {
+      "joint": {
+        "checks": {
+          "carrier_detection": "PASSED",
+          "cross_partition": "PASSED",
+          "fingerprints": "PASSED",
+          "fuzzy_similarity": "PASSED",
+          "linguistic_review": "PASSED",
+          "metadata_leakage": "PASSED",
+          "protected_indexes": "PASSED",
+          "record_schema": "PASSED",
+          "retired_hash_checks": "PASSED",
+          "template_family_discovery": "PASSED"
+        },
+        "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+        "cross_partition_overlap_counts": {},
+        "decision_reasons": [
+          "all_required_text_checks_passed"
+        ],
+        "exit_code": 0,
+        "final_text_status": "TEXT_ACCEPTED",
+        "fuzzy_review_pair_counts": {
+          "pairs_requiring_review": 0
+        },
+        "input_partition_byte_hashes": {
+          "selected_training": "7543dc60613a89b4dbc2bba2cf3ef4d95753cd00db7b93704888d8565ebb48c6",
+          "synthetic_holdout": "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5"
+        },
+        "linguistic_review": {
+          "outcome_counts": {
+            "ACCEPT": 36984
+          },
+          "provided": 36984,
+          "required": 36984,
+          "unknown_candidate_reviews": 0
+        },
+        "protected_indexes": [
+          {
+            "algorithm_version": "training-text-validator-v1",
+            "gate_id": "artur-j-public-gate-v1",
+            "manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+            "metadata_manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+            "metadata_reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+            "normalizer": "sl-asr-normalization-v1",
+            "number_masked_hash_count": 251,
+            "reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+            "row_count": 256,
+            "surface_hash_count": 251
+          },
+          {
+            "algorithm_version": "training-text-validator-v1",
+            "gate_id": "fleurs-sl-si-test-full-v2",
+            "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+            "metadata_manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+            "metadata_reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+            "normalizer": "sl-asr-normalization-v1",
+            "number_masked_hash_count": 347,
+            "reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+            "row_count": 834,
+            "surface_hash_count": 347
+          }
+        ],
+        "protected_overlap_counts": {
+          "number_masked_overlaps": 0,
+          "surface_overlaps": 0
+        },
+        "report_sha256": "b930ddd81637215c23fac464fc4bef50dc48f47ed87d458106c7f7b3c4574019",
+        "repository_revision": "09b48e3ef2720dc28dbccf9a6c8ff4da234c3add",
+        "row_counts": {
+          "selected_training": 36888,
+          "synthetic_holdout": 96
+        },
+        "wall_seconds": 444
+      },
+      "new": {
+        "checks": {
+          "carrier_detection": "PASSED",
+          "cross_partition": "PASSED",
+          "fingerprints": "PASSED",
+          "fuzzy_similarity": "PASSED",
+          "linguistic_review": "PASSED",
+          "metadata_leakage": "PASSED",
+          "protected_indexes": "PASSED",
+          "record_schema": "PASSED",
+          "retired_hash_checks": "PASSED",
+          "template_family_discovery": "PASSED"
+        },
+        "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+        "cross_partition_overlap_counts": {},
+        "decision_reasons": [
+          "all_required_text_checks_passed"
+        ],
+        "exit_code": 0,
+        "final_text_status": "TEXT_ACCEPTED",
+        "fuzzy_review_pair_counts": {
+          "pairs_requiring_review": 0
+        },
+        "input_partition_byte_hashes": {
+          "selected_training": "721fc0dc06050e98ba29d948ec1dddcfc9a7e491240db5a04b7180d6caa5c4aa",
+          "synthetic_holdout": "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5"
+        },
+        "linguistic_review": {
+          "outcome_counts": {
+            "ACCEPT": 4192
+          },
+          "provided": 4192,
+          "required": 4192,
+          "unknown_candidate_reviews": 0
+        },
+        "protected_indexes": [
+          {
+            "algorithm_version": "training-text-validator-v1",
+            "gate_id": "artur-j-public-gate-v1",
+            "manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+            "metadata_manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+            "metadata_reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+            "normalizer": "sl-asr-normalization-v1",
+            "number_masked_hash_count": 251,
+            "reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+            "row_count": 256,
+            "surface_hash_count": 251
+          },
+          {
+            "algorithm_version": "training-text-validator-v1",
+            "gate_id": "fleurs-sl-si-test-full-v2",
+            "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+            "metadata_manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+            "metadata_reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+            "normalizer": "sl-asr-normalization-v1",
+            "number_masked_hash_count": 347,
+            "reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+            "row_count": 834,
+            "surface_hash_count": 347
+          }
+        ],
+        "protected_overlap_counts": {
+          "number_masked_overlaps": 0,
+          "surface_overlaps": 0
+        },
+        "report_sha256": "0450a93ef7538911d07aeaa6b35d4ab883afef94cf9cf23a313ef4b19eb4e189",
+        "repository_revision": "09b48e3ef2720dc28dbccf9a6c8ff4da234c3add",
+        "row_counts": {
+          "selected_training": 4096,
+          "synthetic_holdout": 96
+        },
+        "wall_seconds": 7
+      }
+    },
+    "validator_revision": "09b48e3ef2720dc28dbccf9a6c8ff4da234c3add"
+  },
+  "date": "2026-12-31",
+  "gpu_used": false,
+  "media_generated": false,
+  "novelty": {
+    "accepted_domain_distribution": {
+      "digitalne naprave doma": 131,
+      "dostopnost javnih prostorov": 141,
+      "gledališče in lokalna kultura": 125,
+      "gospodinjski aparati": 133,
+      "gozd in gozdne živali": 122,
+      "javne površine in igrišča": 134,
+      "knjižnica in branje": 115,
+      "kolesarjenje in pešpoti": 126,
+      "kuhanje in shranjevanje hrane": 139,
+      "lokalna zgodovina in dediščina": 116,
+      "manjša hišna popravila": 122,
+      "mestne živali in opraševalci": 130,
+      "mestni avtobus in vlak": 150,
+      "obrt in materiali": 126,
+      "občinska uprava in storitve": 130,
+      "odpadki in ponovna raba": 123,
+      "ogrevanje in varčevanje z energijo": 124,
+      "pohodništvo in varnost na poti": 128,
+      "pomoč sosedom": 98,
+      "popravila v delavnici": 134,
+      "poti po podeželju": 146,
+      "poštne storitve": 116,
+      "preprosta fizika v praksi": 108,
+      "prostovoljstvo in skupnost": 128,
+      "rastline in tla": 133,
+      "reke in voda": 132,
+      "stanovanje in soseska": 130,
+      "tržnica in sezonska živila": 127,
+      "vreme v vsakdanjem življenju": 120,
+      "vrt in sadovnjak": 134,
+      "šolske dejavnosti": 150,
+      "šport in razgibavanje": 125
+    },
+    "accepted_domain_register_cells": 256,
+    "accepted_new_bank_word_types": 8385,
+    "accepted_new_rows": 4096,
+    "accepted_new_token_count": 40213,
+    "accepted_prompt_revision_distribution": {
+      "wo0057-sl-growth-prompt-v1": 179,
+      "wo0057-sl-growth-prompt-v2": 3917
+    },
+    "accepted_register_distribution": {
+      "javno obvestilo": 542,
+      "kratka pripoved": 467,
+      "opis in opazovanje": 483,
+      "praktičen nasvet": 483,
+      "prošnja ali navodilo": 591,
+      "stvarna razlaga": 453,
+      "vprašanje": 558,
+      "vsakdanji pogovor": 519
+    },
+    "accepted_rows_with_new_only_type": 3076,
+    "aggregate_sha256": "5c6c4aacf11d75ab6426b14224ad1fa6956a6980231fd977a41a06b9a82c61a2",
+    "combined_word_types": 25614,
+    "freeze_sha256": "b04885940b9fde2d4a09ec96b76c09ba56cacff3f18dc3cde92c70cff86d44d5",
+    "limitations": [
+      "Surface word types may include inflections and proper names.",
+      "Word-type novelty does not measure semantic novelty or ASR quality.",
+      "Domain and register labels are provisional.",
+      "The prior and new banks have different sizes."
+    ],
+    "new_only_share_of_accepted_bank_types": 0.440906,
+    "new_only_type_token_occurrences": 5978,
+    "new_only_word_types": 3697,
+    "normalizer": "sl-asr-normalization-v1",
+    "prior_rows": 32792,
+    "prior_training_text_sha256": "de546f4ae5920ec9a2fdc9a06768b62b594b09e8d979d5fa76ba0d91583319b3",
+    "prior_vocabulary_growth_fraction": 0.168682,
+    "prior_word_types": 21917,
+    "scope": "accepted original texts only, before canonical validation",
+    "shared_word_types": 4688,
+    "source_sha256": "88e842b7bef9c6aa81fb03b39ae0482134fe4e1e6a137d912ef7da96416565a9"
+  },
+  "prior": {
+    "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+    "holdout_rows": 96,
+    "inputs_sha256": {
+      "artur-j-public-gate-v1.index.json": "514aabe4a7b76aa93223a7543d59ad3758860fa2873e4f8122b35e1236a6eaad",
+      "fleurs-sl-si-test-full-v2.index.json": "a5467700d3118c3082985b75b4219d722769b8f5714a8734488e8e806121786b",
+      "holdout-review.local.jsonl": "f09fe275911134c9ce1bfd76358035d4ead2678cc85960a4335f85ad9681e471",
+      "holdout.local.jsonl": "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5",
+      "prior-joint-validation.json": "043214a730c227abfd4d06c5b4c392c9d22065ab3b1c11451236e4d1aae8b1be",
+      "supplement-review.local.jsonl": "fd930f732cded20322a52f683ed134bdc86ffc7351410927515747eafaaeade9",
+      "supplement.local.jsonl": "5efea133753d60bd226e30c6e8500f0349153812a864df43369ed0f5704f4f10",
+      "v5-review.local.jsonl": "7087c1bd7f0e95acc564d2b385c6941aef8747c6e94960b81cc9fcf0053b7310",
+      "v5.local.jsonl": "27fe9c4171dc46049c99b25c2e1d4e0ac278c6decc20e37ac7467799eceff038"
+    },
+    "training_rows": 32792,
+    "training_text_sha256": "de546f4ae5920ec9a2fdc9a06768b62b594b09e8d979d5fa76ba0d91583319b3"
+  },
+  "publication_authorized": false,
+  "review": {
+    "accepted": 4096,
+    "accepted_short_questions": 596,
+    "available_to_issue": 0,
+    "covered_cells": 256,
+    "decision_counts": {
+      "ACCEPT": 4096,
+      "REJECT_DOMAIN": 47,
+      "REJECT_GRAMMAR": 365,
+      "REJECT_SEMANTICS": 413,
+      "REJECT_TEMPLATE": 10,
+      "REJECT_TRANSCRIPTION": 10,
+      "REJECT_UNNATURAL": 1057
+    },
+    "decision_ledger_sha256": "e0252268ba9b6a2cfba3dac23e65b352238959e06789d592a6ae651d1c0b612d",
+    "deferred": 0,
+    "issued": 5998,
+    "max_accepts_per_cell": 35,
+    "min_accepts_per_cell": 3,
+    "new_bank_domains": 32,
+    "new_bank_registers": 8,
+    "not_yet_decided": 0,
+    "recovered_D02_R07_accepted_rows": 10,
+    "rejected": 1902,
+    "reviewer_identity": "GPT-6.3 Astra high",
+    "reviewer_type": "AI",
+    "screen_short_question_cap": 1024,
+    "snapshot_name": "checkpoint-1024"
+  },
+  "scope": "text validation only",
+  "source": {
+    "candidate_sha256": "88e842b7bef9c6aa81fb03b39ae0482134fe4e1e6a137d912ef7da96416565a9",
+    "checkpoint_receipt_sha256": "e7b306ae5b0edfaa59b888e1c4acccf21af8256d767b482382121d2673ac41c4",
+    "completed_calls": 938,
+    "freeze_sha256": "b04885940b9fde2d4a09ec96b76c09ba56cacff3f18dc3cde92c70cff86d44d5",
+    "generated_lines": 9380,
+    "incomplete_calls": 86,
+    "plan_sha256": "0ed8eda137f0dda737975cc25076451a5de56842fa65eb0a34f688004f82709a",
+    "published_checkpoint": "checkpoint-1024",
+    "requested_lines": 10240,
+    "requests": 1024,
+    "reviewed_decisions_sha256": "e4168782e8810428fc1ad802b41c1fa9501705882ca3dfeb35b962b765621fbe",
+    "reviewed_originals_sha256": "acd95ad7af1d181aee6f324b0acaf1461b80a3f4702a594cf4a16c93fb6da8a6",
+    "screen_sha256": "f01a70315749009bbd62e60bb15bf7be50e0ae10b74e9b71d14a9ed6e9acda75",
+    "screened_rows": 8971,
+    "source_rows": 9242
+  },
+  "training_authorized": false,
+  "work_order": "0058"
+}

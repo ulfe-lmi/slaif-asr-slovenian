@@ -294,3 +294,20 @@ explicit ledger and revised membership. New packet keys bind that revised
 screen. The final top-up uses the existing coverage-first issuance rule.
 A screen that recovers no rows, or would move an issued row or any
 non-short row, leaves issuance paused for review.
+
+## Frozen checkpoint-1024 outcome
+
+The delegated GPT-6.3 Astra high AI reviewer explicitly accepted 4,096
+unchanged originals and rejected 1,902. No decisions were deferred or
+pending. The accepted bank represents all 32 provisional domains, eight
+registers and 256 domain–register cells. The short-question reallocation
+preserved the original cap and each earlier packet and decision hash.
+
+After the delegated reviewer authorized official validation, both unchanged
+canonical scopes ran concurrently on isolated CPU. The 4,096+96 new scope
+and the 36,888+96 joint scope returned `TEXT_ACCEPTED`. Both had zero
+protected index hits, cross-partition overlaps and fuzzy review findings.
+The frozen bank added 3,697 normalized word types relative to the 32,792-text
+prior bank. The [sanitized evidence report](../data-reports/0058-mistral-growth-text-validation.json)
+records the scope and freeze digests, dispositions, distributions and
+lexical comparison. This result is limited to text-stage admission.
