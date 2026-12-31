@@ -46,8 +46,14 @@
   "plan_sha256": "f7ed040f1791620e08e67b2fa78654cdcf98b4489ed506edd85134c1f6c9f6bd",
   "repaired_execution_identity_sha256": "730ac8e0b33a090963010432aaaa6507dfbdd75b798438b56af64841285de4e4",
   "repaired_runner_revision": "d65f50fdbdf9f334294079c45f2288b15b89ab87",
-  "resume_authorized": false,
-  "review_status": "PENDING_STRATEGIC_REVIEW",
+  "resume_authorized": true,
+  "review_status": "APPROVED_BY_DELEGATED_STRATEGIC_REVIEWER",
+  "reviewer": {
+    "authority": "Delegated strategic reviewer",
+    "decision": "Explicit same-run recovery approval for the reviewed repaired runner only, conditioned on passing negative tests and CPU lock verification.",
+    "identity": "GPT-6.3 Astra high",
+    "type": "AI"
+  },
   "schema_version": "wo0056-recovery-erratum-v1",
   "scope": "Resume only this run from its exact original complete round-0 model, optimizer and RNG state after explicit strategic review. Immutable parent lock. No changed training inputs, settings, schedule or tokenizer. No second diagnostic.",
   "status": "DIAGNOSTIC_ONLY",
