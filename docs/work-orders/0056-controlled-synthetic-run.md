@@ -131,13 +131,29 @@ internal diagnostic scope, `training_authorized=false`, `training_eligible=false
 and `pronunciation_review=PENDING`. Verify its final schema against the supplied
 certificate before training.
 
-Run the frozen untouched base on 256 synthetic clips per admitted source, selected
-before scoring with eight clips per voice and source duration quartile. Use the same normalizer
-and cache-aware evaluator as the final replay. Rank normalized WER and flag
-normalized empties for listening. The baseline's own recognition errors can
-also cause mismatches. Produce an anonymous private listening index with audio
-links and no text in console logs. The audit never selects, replaces or
-drops training rows. The named delegated reviewer authorized by the human lead may decide fidelity
+Run the frozen untouched base and pinned WO0050 MediaAtlas on the same 256
+synthetic clips per source, eight clips per voice and source duration quartile,
+selected before scoring. Use the same normalizer and cache-aware `[56, 3]`
+evaluator. MediaAtlas (`texdata/nemotron-3.5-asr-streaming-slovenian`, revision
+`f7fbbac2fa61b95cc94e952d1fd6414c7cbb1c9e`, checkpoint SHA-256
+`a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96`) reports
+training on real ARTUR and Common Voice. Keep it external and diagnostic.
+Its scores and hypotheses never enter training, change text, or select
+membership. Keep the untouched-base measurements separately.
+
+After protocol review, run the supplement audit first under the shared GPU 1
+lock when the standalone 6,336-clip Stage 9 receipt passes CPU verification.
+It requires neither the v5 input nor the combined validation report. Run the
+v5 audit only after the projected 32,000-text source passes its own Stage 9
+verification. Run one source per invocation. Both sample membership and eight
+random listening controls (one per preset per source) are score-independent.
+Flag either model's normalized empty hypothesis and MediaAtlas normalized
+WER of at least 40% for private listening. These flags are triage cues and
+do not establish a synthesis error. Provide a private anonymized listening
+index with relative audio links, target transcripts and both hypotheses.
+Only aggregate audit evidence and digests may enter Git.
+
+The named delegated reviewer authorized by the human lead may decide fidelity
 and approve WO0056 training in a separate committed privacy-safe admission
 certificate. Record the reviewer type, method, and decision provenance. Claim
 listening only if it actually occurred and identify who or what did it. Bind

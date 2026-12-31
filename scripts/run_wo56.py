@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import fcntl
 import gc
 import hashlib
@@ -35,6 +36,7 @@ from slaif_asr.batched_streaming import (
     newest_streaming_output, parse_monitor_csv, parse_sentinel_predictions,
     validate_prediction_ids, write_nemo_manifest,
 )
+from slaif_asr.data_quality import canonical_json_sha256
 from slaif_asr.real_eval import atomic_write_json, normalize_sl_asr_text
 from slaif_asr.tts import validate_wav
 
@@ -49,6 +51,11 @@ SUPERTONIC = "sl-corpus-v2-supertonic3-multivoice-v1"
 HOLDOUT_SHA = "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5"
 GATES = {"fleurs-sl-si-test-full-v2": 834, "artur-j-public-gate-v1": 256}
 CORE_PREFIXES = ("decoder.", "joint.", "encoder.layers.", "prompt_kernel.")
+PRE_AUDIT_PROBE_COMMIT = "bf9d21feea7ccfbff15df80443e20bd13a441da3"
+RUNNER_FILES = (
+    "scripts/run_wo56.py", "scripts/controlled_synthetic_inputs.py",
+    "docs/work-orders/0056-controlled-synthetic-run.md", "docs/adr/0010-wo0056-surface08.md",
+)
 
 
 def read_json(path: Path) -> dict:
@@ -130,88 +137,128 @@ def evaluation_inputs(args, recipe: dict) -> tuple[dict, dict, list[dict]]:
     return splits, identities, holdout
 
 
-def training_inputs(args, holdout: list[dict]) -> tuple:
+def v5_inputs(args) -> tuple:
     primary = read_json(args.wo55_certificate)
     count, projection = verify_projection(args.original_text, args.exclusions, args.text)
     validate_wo55(primary, args.manifest, args.text_validation, projection)
+    validate_text_receipt(read_json(args.text_validation), count, projection["projected_text_sha256"])
     base, originals = read_clips(args.manifest, args.text, rows=count)
-    check_holdout_independence(originals, holdout)
     identities = {
         "wo55_certificate_sha256": file_sha256(args.wo55_certificate),
         "manifest_sha256": file_sha256(args.manifest), "projection": projection,
         "text_validation_sha256": file_sha256(args.text_validation),
     }
-    options = (args.supplement_certificate, args.supplement_text, args.supplement_manifest,
-               args.supplement_selected, args.supplement_rights, args.supplement_standalone_validation,
-               args.joint_validation)
+    return base, originals, identities
+
+
+def supplement_options(args) -> tuple:
+    return (args.supplement_certificate, args.supplement_text, args.supplement_manifest,
+            args.supplement_selected, args.supplement_rights, args.supplement_standalone_validation)
+
+
+def validate_text_receipt(report: dict, count: int, text_sha: str) -> None:
+    checks = {"retired_hash_checks", "record_schema", "metadata_leakage", "fingerprints",
+              "carrier_detection", "template_family_discovery", "cross_partition",
+              "fuzzy_similarity", "protected_indexes", "linguistic_review"}
+    policy = read_json(ROOT / "configs/data_quality/training_text_v1.json")
+    if (report.get("configuration_sha256") != canonical_json_sha256(policy)
+            or report.get("final_text_status") != "TEXT_ACCEPTED"
+            or report.get("row_counts") != {"selected_training": count, "synthetic_holdout": 96}
+            or report.get("input_partition_byte_hashes") !=
+            {"selected_training": text_sha, "synthetic_holdout": HOLDOUT_SHA}
+            or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": count + 96}
+            or report["checks"].keys() != checks
+            or any(status != "PASSED" for status in report["checks"].values())):
+        raise ValueError("Text validation does not certify this training/holdout collection")
+    indexes = report["protected_indexes"]
+    if {entry["gate_id"] for entry in indexes} != set(GATES) or len(indexes) != len(GATES):
+        raise ValueError("Text validation lacks both original protected-only indexes")
+    for entry in indexes:
+        gate = entry["gate_id"]
+        metadata = read_json(ROOT / "docs/evaluation-gates" / f"{gate}.metadata.json")
+        if (entry["manifest_sha256"] != metadata["manifest_sha256"]
+                or entry["metadata_manifest_sha256"] != metadata["manifest_sha256"]
+                or entry["reference_manifest_sha256"] != metadata["reference_manifest_sha256"]
+                or entry["metadata_reference_manifest_sha256"] != metadata["reference_manifest_sha256"]
+                or entry["row_count"] != GATES[gate]
+                or entry["normalizer"] != "sl-asr-normalization-v1"):
+            raise ValueError("Wrong immutable protected index identity")
+
+
+def supplement_inputs(args) -> tuple:
+    if not all(supplement_options(args)):
+        raise ValueError("Supplement requires the complete standalone provenance")
+    cert = read_json(args.supplement_certificate)
+    originals_sha = "42b998338222dfc65b42b1840716c5419180691d50fc506177592103cc2482ad"
+    selected_sha = file_sha256(args.supplement_selected)
+    rights_sha = file_sha256(args.supplement_rights)
+    standalone_sha = file_sha256(args.supplement_standalone_validation)
+    expected = {
+        "schema_version": "1.0", "work_order": "0055-supplement", "training_work_order": "0056",
+        "scope": "DIAGNOSTIC_ONLY", "internal_only": True, "audio_status": "STAGE9_PASSED",
+        "semantic_rows": SUPPLEMENT_ROWS, "holdout_rows": 96, "audio_rows": 6336,
+        "training_authorized": False, "training_eligible": False, "pronunciation_review": "PENDING",
+        "mixed_training_joint_text_review": "REQUIRED",
+        "mixed_training_base_wav_overlap_review": "REQUIRED",
+        "manifest_sha256": file_sha256(args.supplement_manifest), "selected_sha256": selected_sha,
+        "rights_sha256": rights_sha, "text_validation_sha256": standalone_sha,
+        "standalone_text_validation_sha256": standalone_sha,
+        "model_revision": "724fb5abbf5502583fb520898d45929e62f02c0b",
+        "asset_tree_sha256": "c2ef7787750f10636ba30fbe426411802c09fdc0764e2935cca51be42d906136",
+    }
+    if (any(cert.get(key) != value for key, value in expected.items())
+            or cert["stage9"]["status"] != "PASSED" or cert["stage9"]["outlier_count"] != 0
+            or cert["input_sha256"]["approved-originals.local.jsonl"] != originals_sha
+            or file_sha256(args.supplement_text) != originals_sha):
+        raise ValueError("Supplement certificate failed verification")
+    rights = read_json(args.supplement_rights)
+    if (rights.get("authority") != "OPERATOR_CONFIRMED" or rights.get("internal_tts") is not True
+            or rights.get("internal_asr_training") is not True
+            or rights.get("publication_authorized") is not False
+            or rights.get("selected_sha256") != selected_sha
+            or rights.get("approved_originals_sha256") != originals_sha):
+        raise ValueError("Supplement rights decision is missing or mismatched")
+    supplement, added = read_clips(
+        args.supplement_manifest, args.supplement_text, rows=SUPPLEMENT_ROWS, supplemental=True,
+    )
+    if [{**row, "partition_role": "selected_training"} for row in added] != list(json_rows(args.supplement_selected)):
+        raise ValueError("Supplement admitted text is not the fixed first 792 originals")
+    validate_text_receipt(read_json(args.supplement_standalone_validation), SUPPLEMENT_ROWS, selected_sha)
+    identities = {
+        "supplement_certificate_sha256": file_sha256(args.supplement_certificate),
+        "supplement_manifest_sha256": expected["manifest_sha256"],
+        "supplement_text_sha256": originals_sha, "supplement_selected_sha256": selected_sha,
+        "supplement_rights_sha256": rights_sha, "supplement_standalone_validation_sha256": standalone_sha,
+    }
+    return supplement, added, identities
+
+
+def training_inputs(args, holdout: list[dict]) -> tuple:
+    base, originals, v5_ids = v5_inputs(args)
+    check_holdout_independence(originals, holdout)
+    identities = {"v5": v5_ids}
     supplement = []
-    if any(options):
-        if not all(options):
-            raise ValueError("Supplement requires all private provenance inputs")
-        cert = read_json(args.supplement_certificate)
-        originals_sha = "42b998338222dfc65b42b1840716c5419180691d50fc506177592103cc2482ad"
-        selected_sha = file_sha256(args.supplement_selected)
-        rights_sha = file_sha256(args.supplement_rights)
-        standalone_sha = file_sha256(args.supplement_standalone_validation)
-        expected = {
-            "schema_version": "1.0", "work_order": "0055-supplement", "training_work_order": "0056",
-            "scope": "DIAGNOSTIC_ONLY", "internal_only": True, "audio_status": "STAGE9_PASSED",
-            "semantic_rows": SUPPLEMENT_ROWS, "holdout_rows": 96, "audio_rows": 6336,
-            "training_authorized": False, "training_eligible": False, "pronunciation_review": "PENDING",
-            "mixed_training_joint_text_review": "REQUIRED",
-            "mixed_training_base_wav_overlap_review": "REQUIRED",
-            "manifest_sha256": file_sha256(args.supplement_manifest), "selected_sha256": selected_sha,
-            "rights_sha256": rights_sha, "text_validation_sha256": standalone_sha,
-            "standalone_text_validation_sha256": standalone_sha,
-            "model_revision": primary["model_revision"], "asset_tree_sha256": primary["asset_tree_sha256"],
-        }
-        if (any(cert.get(key) != value for key, value in expected.items())
-                or cert["stage9"]["status"] != "PASSED" or cert["stage9"]["outlier_count"] != 0
-                or cert["input_sha256"]["approved-originals.local.jsonl"] != originals_sha
-                or file_sha256(args.supplement_text) != originals_sha):
-            raise ValueError("Supplement certificate failed verification")
-        rights = read_json(args.supplement_rights)
-        if (rights.get("authority") != "OPERATOR_CONFIRMED" or rights.get("internal_tts") is not True
-                or rights.get("internal_asr_training") is not True
-                or rights.get("publication_authorized") is not False
-                or rights.get("selected_sha256") != selected_sha
-                or rights.get("approved_originals_sha256") != originals_sha):
-            raise ValueError("Supplement rights decision is missing or mismatched")
-        supplement, added = read_clips(
-            args.supplement_manifest, args.supplement_text, rows=SUPPLEMENT_ROWS, supplemental=True,
-        )
-        if [{**row, "partition_role": "selected_training"} for row in added] != list(json_rows(args.supplement_selected)):
-            raise ValueError("Supplement admitted text is not the fixed first 792 originals")
+    if any(supplement_options(args)) or args.joint_validation:
+        if not args.joint_validation:
+            raise ValueError("Training with supplement requires passing joint text validation")
+        supplement, added, supplement_ids = supplement_inputs(args)
         v5_bytes = args.text.read_bytes()
         combined = hashlib.sha256(
             (v5_bytes if v5_bytes.endswith(b"\n") else v5_bytes + b"\n") +
             args.supplement_selected.read_bytes()
         ).hexdigest()
         combined_report = read_json(args.joint_validation)
-        standalone_report = read_json(args.supplement_standalone_validation)
-        for report, count, text_hash in ((combined_report, count + SUPPLEMENT_ROWS, combined),
-                                        (standalone_report, SUPPLEMENT_ROWS, selected_sha)):
-            if (report.get("final_text_status") != "TEXT_ACCEPTED"
-                    or report.get("row_counts") != {"selected_training": count, "synthetic_holdout": 96}
-                    or report.get("input_partition_byte_hashes") !=
-                    {"selected_training": text_hash, "synthetic_holdout": HOLDOUT_SHA}
-                    or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": count + 96}
-                    or report["checks"] != read_json(args.text_validation)["checks"]
-                    or report["protected_indexes"] != read_json(args.text_validation)["protected_indexes"]):
-                raise ValueError("Supplement collection text validation failed")
+        validate_text_receipt(combined_report, len(originals) + SUPPLEMENT_ROWS, combined)
+        if combined_report["protected_indexes"] != read_json(args.text_validation)["protected_indexes"]:
+            raise ValueError("Joint text validation used different protected indexes")
         check_holdout_independence(added, holdout)
         if {c.key for c in base} & {c.key for c in supplement}:
             raise ValueError("Supplement reuses a v5 candidate ID")
         if ({digest for c in base for digest in (c.sha, c.native_sha)}
                 & {digest for c in supplement for digest in (c.sha, c.native_sha)}):
             raise ValueError("Supplement native or final audio overlaps v5")
-        identities.update({
-            "supplement_certificate_sha256": file_sha256(args.supplement_certificate),
-            "supplement_manifest_sha256": expected["manifest_sha256"],
-            "supplement_text_sha256": originals_sha, "supplement_selected_sha256": selected_sha,
-            "supplement_rights_sha256": rights_sha, "supplement_standalone_validation_sha256": standalone_sha,
-            "joint_validation_sha256": file_sha256(args.joint_validation),
-        })
+        identities.update({"supplement": supplement_ids,
+                           "joint_validation_sha256": file_sha256(args.joint_validation)})
     return base, supplement, identities
 
 
@@ -236,10 +283,7 @@ def invocation_identity(args) -> dict:
         raise ValueError("Isolated environment packages differ from the WO0056 pin")
     return {
         "runner_sha256": canonical_sha({
-            path: file_sha256(ROOT / path) for path in (
-                "scripts/run_wo56.py", "scripts/controlled_synthetic_inputs.py",
-                "docs/work-orders/0056-controlled-synthetic-run.md", "docs/adr/0010-wo0056-surface08.md",
-            )
+            path: file_sha256(ROOT / path) for path in RUNNER_FILES
         }), "otf_revision": OTF_REV, "evaluation_recipe": EVAL_REV,
         "nemo_revision": NEMO_REV, "parent_sha256": BASE_SHA, "profile_sha256": PROFILE_SHA,
         "nvcc_sha256": file_sha256(nvcc), "packages": versions,
@@ -515,64 +559,176 @@ def replay(args, recipe: dict, checkpoint: Path, splits: dict, output: Path, *, 
     return result
 
 
-def make_audit(args, recipe: dict, base, supplement, identities: dict, identity: dict) -> None:
-    audit_root = args.output / "fidelity"
+def fidelity_review_rows(scores: list[dict]) -> tuple[list[dict], list[dict]]:
+    flags = [row for row in scores if row["mediaatlas_empty"] or row["base_empty"]
+             or row["mediaatlas_wer"] >= 40]
+    flags.sort(key=lambda row: (not row["mediaatlas_empty"], -row["mediaatlas_wer"], row["clip"]))
+    rng = random.Random(SEED)
+    control = [rng.choice(sorted((row for row in scores if row["voice"] == voice),
+                                 key=lambda row: row["clip"]))
+               for voice in ("F1", "F2", "F3", "F4", "M1", "M2", "M3", "M4")]
+    return flags, control
+
+
+def mediaatlas_pin(args) -> dict:
+    checked = read_json(args.eval_root / "configs/evaluation/streaming_comparison_v1.json")["models"]["mediaatlas"]
+    if (checked["sha256"] != "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+            or file_sha256(args.mediaatlas_checkpoint) != checked["sha256"]):
+        raise ValueError("Wrong pinned external MediaAtlas model")
+    return checked
+
+
+def make_audit(args, recipe: dict, clips, identities: dict, identity: dict, external: dict) -> None:
+    audit_root = args.output / f"fidelity-{args.audit_source}"
     audit_root.mkdir(mode=0o700)
     audio = audit_root / "audio"
     audio.mkdir(mode=0o700)
-    chosen = audit_sample(base) + (audit_sample(supplement) if supplement else [])
+    chosen = audit_sample(clips)
     records = []
     for index, clip in enumerate(chosen, 1):
         uid = f"clip-{index:04d}"
         local_file = audio / f"{uid}.wav"
         local_file.symlink_to(clip.audio)
         records.append(StreamingRecord(uid, str(local_file), clip.duration, clip.text, index, {}))
-    report, predictions = replay(args, recipe, args.checkpoint, {"fidelity": records},
-                                 audit_root / "replay", audit=True)
+    models = {"base": args.checkpoint, "mediaatlas": args.mediaatlas_checkpoint}
+    aggregate, predictions = {}, {}
+    for model, checkpoint in models.items():
+        aggregate[model], predictions[model] = replay(
+            args, recipe, checkpoint, {"fidelity": records}, audit_root / f"replay-{model}", audit=True,
+        )
     scores = []
     for record, clip in zip(records, chosen, strict=True):
-        score = recipe["aggregate"]([record], {record.sample_id: predictions[record.sample_id]})
-        norm = score["normalized"]
-        scores.append({
-            "clip": record.sample_id, "voice": clip.voice, "wave": clip.wave, "audio_sha256": clip.sha,
-            "duration": clip.duration, "normalized_wer": norm["corpus_wer"],
-            "normalized_empty": not normalize_sl_asr_text(predictions[record.sample_id]),
-        })
-    scores.sort(key=lambda row: (not row["normalized_empty"], -row["normalized_wer"], row["clip"]))
-    atomic_write_json(audit_root / "receipt.local.json", {
-        "work_order": "0056", "identity": identity, "inputs": identities,
-        "sample_sha256": canonical_sha([(clip.sha, clip.voice, clip.wave) for clip in chosen]),
-        "audit": report, "scores": scores,
-    })
-    html_rows = []
-    for row in scores:
-        clip_id = html.escape(row["clip"])
-        html_rows.append(
-            f'<li><a href="audio/{clip_id}.wav">{clip_id}</a> '
-            f'{html.escape(row["voice"])} · normalized WER {row["normalized_wer"]}</li>'
-        )
+        row = {"clip": record.sample_id, "voice": clip.voice, "wave": clip.wave,
+               "audio_sha256": clip.sha, "duration": clip.duration}
+        for model in models:
+            hypothesis = predictions[model][record.sample_id]
+            metrics = recipe["aggregate"]([record], {record.sample_id: hypothesis})
+            row[f"{model}_wer"] = metrics["normalized"]["corpus_wer"]
+            row[f"{model}_empty"] = not normalize_sl_asr_text(hypothesis)
+        scores.append(row)
+    flagged, representative = fidelity_review_rows(scores)
+    references = {record.sample_id: record.reference for record in records}
+    sections = []
+    for title, subset in (("Flagged for review", flagged), ("Random controls by preset", representative)):
+        entries = []
+        for row in subset:
+            clip_id = html.escape(row["clip"])
+            entries.append(
+                f'<li><a href="audio/{clip_id}.wav">{clip_id}</a> '
+                f'{html.escape(row["voice"])} · Base WER {row["base_wer"]} · '
+                f'MediaAtlas WER {row["mediaatlas_wer"]}'
+                f'<dl><dt>Target</dt><dd>{html.escape(references[row["clip"]])}</dd>'
+                f'<dt>Base</dt><dd>{html.escape(predictions["base"][row["clip"]])}</dd>'
+                f'<dt>MediaAtlas</dt><dd>{html.escape(predictions["mediaatlas"][row["clip"]])}</dd></dl></li>'
+            )
+        sections.append(f"<h2>{title}</h2><ol>" + "\n".join(entries) + "</ol>")
     (audit_root / "review.local.html").write_text(
         '<!doctype html><meta charset="utf-8"><title>WO0056 fidelity review</title>'
-        '<h1>WO0056 fidelity review</h1><p>ASR mismatches are listening cues.</p>'
-        '<ol>' + "\n".join(html_rows) + '</ol>', encoding="utf-8",
+        '<h1>WO0056 private fidelity review</h1>'
+        '<p>Both models replay the same clips. MediaAtlas used real speech in its published training history. '
+        'Scores and hypotheses are diagnostic only.</p>' + "".join(sections), encoding="utf-8",
     )
-    print(f"Fidelity audit complete for {len(chosen)} clips. Delegated review pending.", flush=True)
+    atomic_write_json(audit_root / "receipt.local.json", {
+        "work_order": "0056", "source": args.audit_source, "identity": audit_identity(identity), "inputs": identities,
+        "sample_sha256": canonical_sha([(clip.sha, clip.voice, clip.wave) for clip in chosen]),
+        "audit": aggregate, "mediaatlas_pin": external, "scores": scores,
+        "flagged": [row["clip"] for row in flagged],
+        "preset_random_controls": [row["clip"] for row in representative],
+    })
+    print(f"Paired fidelity audit complete for {len(chosen)} clips. Delegated review pending.", flush=True)
+
+
+def runtime_without_runner(identity: dict) -> dict:
+    return {key: value for key, value in identity.items() if key != "runner_sha256"}
+
+
+def ast_contract(source: str, names: set[str]) -> dict[str, str]:
+    tree = ast.parse(source)
+    result = {}
+    for item in tree.body:
+        if isinstance(item, ast.FunctionDef) and item.name in names:
+            result[item.name] = ast.dump(item)
+        elif isinstance(item, ast.Assign):
+            for target in item.targets:
+                if isinstance(target, ast.Name) and target.id in names:
+                    result[target.id] = ast.dump(item)
+    if result.keys() != names:
+        raise ValueError("Incomplete audited implementation scope")
+    return result
+
+
+def audit_identity(identity: dict) -> dict:
+    audit_functions = {"fidelity_review_rows", "make_audit", "mediaatlas_pin", "replay"}
+    return {
+        **runtime_without_runner(identity),
+        "audit_contract_sha256": canonical_sha({
+            **ast_contract(Path(__file__).read_text(), audit_functions),
+            **ast_contract((ROOT / "scripts/controlled_synthetic_inputs.py").read_text(), {"audit_sample"}),
+        }),
+    }
+
+
+def readiness_matches(previous: dict, current: dict) -> bool:
+    if previous == current:
+        return True
+    if runtime_without_runner(previous) != runtime_without_runner(current):
+        return False
+
+    def committed_blob(path: str) -> bytes:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), "show", f"{PRE_AUDIT_PROBE_COMMIT}:{path}"]
+        )
+
+    approved_sha = canonical_sha({
+        path: hashlib.sha256(committed_blob(path)).hexdigest() for path in RUNNER_FILES
+    })
+    if previous["runner_sha256"] != approved_sha:
+        return False
+    names = {
+        "probe", "probe_recovery", "dummy_otf", "restore_model", "snapshot", "tensor_hash",
+        "backward", "check_gradients", "trainable_parameters_surface08", "check_integrity",
+        "prepare_batch", "save_recovery", "recover", "gpu_runtime", "MAX_SAMPLES", "MAX_TOKENS",
+        "CORE_PREFIXES", "COUNTS", "RATES", "BASE_SHA", "NEMO_REV",
+    }
+    return (
+        ast_contract(committed_blob("scripts/run_wo56.py").decode(), names)
+        == ast_contract(Path(__file__).read_text(), names)
+        and ast_contract(committed_blob("scripts/controlled_synthetic_inputs.py").decode(),
+                         {"BATCH", "SEED", "PROBE_SHAPES", "ROUND_SIZE", "select_probe_shape"})
+        == ast_contract((ROOT / "scripts/controlled_synthetic_inputs.py").read_text(),
+                        {"BATCH", "SEED", "PROBE_SHAPES", "ROUND_SIZE", "select_probe_shape"})
+    )
 
 
 def schedule_sha(plan: list) -> str:
     return canonical_sha([[(clip.key, clip.wave, clip.voice, clip.sha) for clip in row] for row in plan])
 
 
-def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity: dict) -> dict:
+def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity: dict, sources: dict) -> dict:
     admission = committed_json(args.admission)
-    receipt = args.output / "fidelity/receipt.local.json"
+    audits = {}
+    external_sha = "a844bc9adb4228880a51e3b0f92e334766e62e40b5d70afb2b467c4e1c3c8e96"
+    for source in ("v5", "supplement"):
+        if source not in identities:
+            continue
+        receipt = args.output / f"fidelity-{source}/receipt.local.json"
+        audited = read_json(receipt)
+        chosen_sha = canonical_sha([(clip.sha, clip.voice, clip.wave) for clip in audit_sample(sources[source])])
+        if (audited.get("source") != source or audited.get("inputs") != identities[source]
+                or audited.get("identity") != audit_identity(identity)
+                or audited.get("sample_sha256") != chosen_sha or len(audited.get("scores", [])) != 256
+                or len(audited.get("preset_random_controls", [])) != 8
+                or audited["audit"]["base"]["checkpoint_sha256"] != BASE_SHA
+                or audited["audit"]["mediaatlas"]["checkpoint_sha256"] != external_sha):
+            raise ValueError("Paired fidelity audit belongs to another data or code identity")
+        audits[source] = file_sha256(receipt)
     exposures = sum(map(len, plan))
     expected = {
         "work_order": "0056", "status": "DIAGNOSTIC_ONLY", "training_authorized": True,
         "training_eligible": False, "accepted_parent": "none",
         "reviewer_role": "delegated_reviewer", "fidelity_decision": "ACCEPT",
         "pronunciation_review": "ACCEPT",
-        "fidelity_audit_sha256": file_sha256(receipt), "inputs": identities,
+        "fidelity_audit_sha256_by_source": audits, "inputs": identities,
         "evaluation_inputs": eval_ids, "rounds": ROUNDS, "exposures": exposures,
         "optimizer_steps": exposures // BATCH, "plan_sha256": schedule_sha(plan),
         "round_exposures": len(plan[0]),
@@ -583,9 +739,6 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
             or reviewer.get("type") not in {"AI", "human"} or not reviewer.get("identity")
             or not reviewer.get("method")):
         raise ValueError("Missing or mismatched delegated WO0056 admission")
-    audited = read_json(receipt)
-    if audited.get("inputs") != identities or audited.get("identity") != identity:
-        raise ValueError("Fidelity audit belongs to another data or code identity")
     return admission
 
 
@@ -692,7 +845,7 @@ def train(args, torch, identity: dict, hardware: dict, plan: list, inputs: dict,
 
     probe_path = args.output / "probe.local.json"
     report = read_json(probe_path)
-    if report["identity"] != identity or report["hardware"] != hardware:
+    if not readiness_matches(report["identity"], identity) or report["hardware"] != hardware:
         raise ValueError("Readiness is stale or belongs to another device")
     shape = select_probe_shape(report["attempts"])
     plan_sha = schedule_sha(plan)
@@ -867,22 +1020,26 @@ def main() -> None:
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "exclusions",
                  "text-validation", "supplement-certificate", "supplement-text", "supplement-manifest",
-                 "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock"):
+                 "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock",
+                 "mediaatlas-checkpoint"):
         parser.add_argument(f"--{name}", type=Path)
+    parser.add_argument("--audit-source", choices=("supplement", "v5"))
     parser.add_argument("--approved-commit")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if args.resume and args.stage != "train":
         parser.error("--resume is available for training only")
-    if args.stage in ("verify", "audit", "train", "evaluate") and not (
+    if args.stage in ("verify", "train", "evaluate") and not (
         args.gate_runs and args.synthetic_runs and args.holdout_text
     ):
         parser.error("Both original gate roots and the certified synthetic text are required")
-    if args.stage in ("verify", "audit", "train") and not (
+    if (args.stage in ("verify", "train") or args.stage == "audit" and args.audit_source == "v5") and not (
         args.wo55_certificate and args.manifest and args.text and args.original_text
         and args.exclusions and args.text_validation
     ):
         parser.error("WO0055 certificate and exact private inputs are required")
+    if args.stage == "audit" and (not args.audit_source or not args.mediaatlas_checkpoint):
+        parser.error("Audit requires one source and the pinned local MediaAtlas checkpoint")
     if args.stage == "train" and args.admission is None:
         parser.error("A committed delegated admission decision is required")
     if args.stage != "verify" and (args.approved_commit != git_head(ROOT) or not args.gpu_lock):
@@ -899,9 +1056,15 @@ def main() -> None:
         fcntl.flock(local_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         recipe = trusted_sources(args)
         identity = invocation_identity(args)
-        if args.stage != "probe":
+        if args.stage in ("verify", "train", "evaluate"):
             splits, eval_ids, holdout = evaluation_inputs(args, recipe)
-        if args.stage in ("verify", "audit", "train"):
+        if args.stage == "audit":
+            if args.audit_source == "supplement":
+                clips, _, inputs = supplement_inputs(args)
+            else:
+                clips, _, inputs = v5_inputs(args)
+            external = mediaatlas_pin(args)
+        if args.stage in ("verify", "train"):
             base, supplement, inputs = training_inputs(args, holdout)
             plan = exposure_plan(base, supplement)
         if args.stage == "verify":
@@ -909,7 +1072,7 @@ def main() -> None:
             print(f"Exposure plan SHA-256: {schedule_sha(plan)}")
             return
         if args.stage == "train":
-            admission = check_admission(args, inputs, eval_ids, plan, identity)
+            admission = check_admission(args, inputs, eval_ids, plan, identity, {"v5": base, "supplement": supplement})
         # Hold the same lock coordinated with WO0055 before any CUDA query.
         with args.gpu_lock.open("r+") as device_lock:
             fcntl.flock(device_lock, fcntl.LOCK_EX)
@@ -919,7 +1082,7 @@ def main() -> None:
             else:
                 torch, hardware = gpu_runtime(args, recipe)
                 if args.stage == "audit":
-                    make_audit(args, recipe, base, supplement, inputs, identity)
+                    make_audit(args, recipe, clips, inputs, identity, external)
                 elif args.stage == "train":
                     train(args, torch, identity, hardware, plan, inputs, eval_ids, admission)
                 else:

@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 import wave
@@ -17,7 +18,11 @@ from controlled_synthetic_inputs import (
     Clip, VOICES, audit_sample, check_holdout_independence, exposure_plan,
     read_clips, select_probe_shape, verify_projection,
 )
-from run_wo56 import BASE_SHA, EVAL_REV, GATES, NEMO_REV, RATES, recover, save_recovery, verified_base_report
+from run_wo56 import (
+    BASE_SHA, EVAL_REV, GATES, NEMO_REV, PRE_AUDIT_PROBE_COMMIT, RATES, ROOT, RUNNER_FILES,
+    fidelity_review_rows, readiness_matches, recover, save_recovery, verified_base_report,
+)
+from controlled_synthetic_inputs import canonical_sha
 
 
 def fixture_clip(key: str, voice: str, wave_index: int, duration: float = 1) -> Clip:
@@ -94,6 +99,35 @@ class ExposureTests(unittest.TestCase):
         check_holdout_independence(training, holdout)
         with self.assertRaises(ValueError):
             check_holdout_independence(training, [{"target_text": "DANES DEŽUJE!"}])
+
+
+class FidelityTests(unittest.TestCase):
+    def test_external_mismatches_flagged_but_controls_ignore_scores(self):
+        rows = [dict(voice=voice, clip=f"{voice}-{i}", base_empty=False,
+                     mediaatlas_empty=False, mediaatlas_wer=0, base_wer=99)
+                for voice in VOICES for i in range(32)]
+        self.assertEqual(len(fidelity_review_rows(rows)[0]), 0)
+        controls = [row["clip"] for row in fidelity_review_rows(rows)[1]]
+        rows[0]["mediaatlas_wer"] = 40
+        rows[1]["base_empty"] = True
+        rows[2]["mediaatlas_empty"] = True
+        flagged, sampled = fidelity_review_rows(rows[::-1])
+        self.assertEqual(len(flagged), 3)
+        self.assertEqual(len(sampled), 8)
+        self.assertEqual({row["voice"] for row in sampled}, set(VOICES))
+        self.assertEqual([row["clip"] for row in sampled], controls)
+
+    def test_reviewed_readiness_probe_is_compatible_only_with_same_runtime(self):
+        old = canonical_sha({
+            path: hashlib.sha256(subprocess.check_output(
+                ["git", "-C", str(ROOT), "show", f"{PRE_AUDIT_PROBE_COMMIT}:{path}"]
+            )).hexdigest() for path in RUNNER_FILES
+        })
+        previous = {"runner_sha256": old, "cuda": "12.6"}
+        current = {"runner_sha256": "new", "cuda": "12.6"}
+        self.assertTrue(readiness_matches(previous, current))
+        self.assertFalse(readiness_matches(previous, {**current, "cuda": "12.2"}))
+        self.assertFalse(readiness_matches({**previous, "runner_sha256": "unknown"}, current))
 
 
 class ManifestTests(unittest.TestCase):
