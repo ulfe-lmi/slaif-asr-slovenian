@@ -568,12 +568,16 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
         "work_order": "0056", "status": "DIAGNOSTIC_ONLY", "training_authorized": True,
         "training_eligible": False, "accepted_parent": "none",
         "reviewer_role": "delegated_reviewer", "fidelity_decision": "ACCEPT",
+        "pronunciation_review": "ACCEPT",
         "fidelity_audit_sha256": file_sha256(receipt), "inputs": identities,
         "evaluation_inputs": eval_ids, "rounds": ROUNDS, "exposures": exposures,
         "optimizer_steps": exposures // BATCH, "plan_sha256": schedule_sha(plan),
     }
-    if any(type(admission.get(key)) is not type(value) or admission[key] != value
-           for key, value in expected.items()) or not admission.get("decision_provenance"):
+    reviewer = admission.get("reviewer", {})
+    if (any(type(admission.get(key)) is not type(value) or admission[key] != value
+            for key, value in expected.items()) or not admission.get("decision_provenance")
+            or reviewer.get("type") not in {"AI", "human"} or not reviewer.get("identity")
+            or not reviewer.get("method")):
         raise ValueError("Missing or mismatched delegated WO0056 admission")
     audited = read_json(receipt)
     if audited.get("inputs") != identities or audited.get("identity") != identity:

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import sys
 import tempfile
 import unittest
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -15,7 +17,7 @@ from controlled_synthetic_inputs import (
     Clip, VOICES, audit_sample, check_holdout_independence, exposure_plan,
     read_clips, select_probe_shape,
 )
-from run_wo56 import BASE_SHA, EVAL_REV, GATES, NEMO_REV, verified_base_report
+from run_wo56 import BASE_SHA, EVAL_REV, GATES, NEMO_REV, RATES, recover, save_recovery, verified_base_report
 
 
 def fixture_clip(key: str, voice: str, wave_index: int, duration: float = 1) -> Clip:
@@ -144,6 +146,41 @@ class BaseEvidenceTests(unittest.TestCase):
                        for gate, identity in identities.items()}
             with self.assertRaises(ValueError):
                 verified_base_report(report, changed)
+
+
+@unittest.skipUnless(importlib.util.find_spec("torch"), "PyTorch is not installed")
+class RecoveryTests(unittest.TestCase):
+    def test_round_state_restores_optimizer_rng_buffers_and_rejects_digest_drift(self):
+        import torch
+
+        model = torch.nn.Module()
+        groups = []
+        for name, rate in RATES.items():
+            layer = torch.nn.Linear(2, 1)
+            model.add_module(name, layer)
+            groups.append({"name": name, "params": list(layer.parameters()), "lr": rate})
+        model.register_buffer("volatile", torch.ones(1), persistent=False)
+        optimizer = torch.optim.AdamW(groups, weight_decay=0)
+        state_rng = torch.get_rng_state()
+        history = [{"round": 1, "exposures": 8, "steps": 1}]
+        with tempfile.TemporaryDirectory() as directory:
+            args = SimpleNamespace(output=Path(directory))
+            with patch.object(torch.cuda, "get_rng_state", return_value=state_rng):
+                save_recovery(args, torch, model=model, optimizer=optimizer, completed_round=1,
+                              lock_sha="lock", history=history, round_length=8)
+            model.volatile.zero_()
+            with patch.object(torch.cuda, "set_rng_state") as restore_cuda:
+                self.assertEqual(recover(args, torch, model, optimizer, lock_sha="lock", round_length=8),
+                                 (1, history))
+                self.assertTrue(torch.equal(restore_cuda.call_args.args[0], state_rng))
+            self.assertEqual(float(model.volatile[0]), 1.0)
+            self.assertTrue(torch.equal(torch.get_rng_state(), state_rng))
+            with self.assertRaisesRegex(ValueError, "does not bind"):
+                recover(args, torch, model, optimizer, lock_sha="another", round_length=8)
+            with (args.output / "recovery/slot-1.local.pt").open("ab") as stream:
+                stream.write(b"altered")
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                recover(args, torch, model, optimizer, lock_sha="lock", round_length=8)
 
 
 if __name__ == "__main__":
