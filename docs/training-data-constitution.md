@@ -360,7 +360,10 @@ A generator or validator MUST NOT silently:
 
 ### 5.9 Generated labels are not evidence
 
-Fields such as `phenomena`, `category`, `intent`, or `domain` are claims. Validators MUST verify the associated property where practical, and human review MUST confirm it when automated verification is unreliable.
+Fields such as `phenomena`, `category`, `intent`, or `domain` are claims.
+Validators MUST verify the associated property where practical. A reviewer
+authorized under Section 11.3 MUST confirm it when automated verification is
+unreliable. A requested feature is only a provisional label until verified.
 
 ### 5.10 Data acceptance is a first-class decision
 
@@ -639,11 +642,14 @@ The complete pool MUST be analyzed for:
 
 Before any audio is generated, candidate, training, and holdout partitions MUST pass all cross-partition checks in Section 10.
 
-### Stage 7 — Human linguistic acceptance
+### Stage 7 — Linguistic acceptance
 
-For bounded experimental corpora up to 5,000 utterances, every training and holdout sentence MUST be reviewed by a competent Slovenian speaker before `TEXT_ACCEPTED` status.
+For bounded experimental corpora up to 5,000 utterances, every candidate,
+training, and holdout sentence MUST receive linguistic review before `TEXT_ACCEPTED` status. Section 11.3 defines who may review. The
+standing AI permission requires full row-by-row coverage at every corpus size.
 
-For larger corpora, a human-approved sampling and escalation plan MAY be used, but:
+For larger corpora using human linguistic review, a human-approved sampling
+and escalation plan MAY be used, but:
 
 - all automatically suspicious rows still require review;
 - the plan must estimate residual error;
@@ -654,6 +660,11 @@ human MAY issue one explicit whole-corpus decision bound to the exact corpus
 SHA256 and row count. Tooling may expand that decision into per-row review
 records for the validator. This is a genuine human decision, not automatic
 review. Mixed-quality corpora still require row-level decisions.
+
+An AI reviewer MUST record individual outcomes, including rejections and
+revision requests. Only
+`ACCEPT` rows may enter the accepted subset. The subset MUST pass independent
+collection and cross-partition checks before admission.
 
 ### Stage 8 — Synthesize or ingest audio
 
@@ -803,7 +814,9 @@ Conceptual example:
 <PERSON> <VERB> <ADJ> <NOUN> <PLACE>
 ```
 
-The skeleton is a supplementary signal. Slovenian inflection errors may themselves make automatic analysis unreliable, so human review remains required.
+The skeleton is a supplementary signal. Slovenian inflection errors may
+themselves make automatic analysis unreliable, so confirmation by an authorized
+linguistic reviewer remains required.
 
 ### 9.9 Semantic similarity
 
@@ -949,11 +962,34 @@ REJECT_TRANSCRIPTION
 REVISE_AND_REREVIEW
 ```
 
-A revised sentence is a new reviewed version. It must receive new fingerprints and pass collection-level checks again.
+A revised sentence is a new reviewed version. It MUST receive fresh linguistic
+review and fingerprints, and the resulting collection MUST pass collection and
+cross-partition checks again.
 
-### 11.3 Native-speaker gate
+### 11.3 Authorized linguistic reviewers
 
-For the project’s current bounded corpus sizes, automated grammar checks are advisory. Native-speaker acceptance is mandatory before training.
+A competent Slovenian speaker may review text under Stage 7. Under the human
+lead’s 2026-12-31 decision in
+[Work Order 0054](work-orders/0054-ai-linguistic-review.md), GPT-6.3 Astra high
+has standing permission to independently review synthetic Slovenian candidate
+text. Its documented row-by-row approval satisfies the linguistic gate
+without native-speaker signoff. Identify GPT-6.3 Astra high as an AI reviewer.
+This permission applies only to the named reviewer configuration and the
+specified candidate text. Automated grammar checks remain advisory.
+
+Record the reviewer type and exact model/configuration (when AI), review date
+and revision, the authority for the decision, and all per-row outcomes.
+Bind the review to the exact reviewed corpus SHA-256 and row count, with
+each outcome keyed to the corresponding candidate ID. Preserve that record
+locally under the data policy. Any accepted subset MUST have its own hash and
+row count and trace back to the reviewed rows. A missing decision cannot
+count as acceptance.
+
+Linguistic approval satisfies one input to text admission. Collection checks
+on the admitted subset, partition independence including independently sourced
+or generated holdout, protected-reference checks, source rights and
+provenance, acoustic validation, training authorization and certification,
+real-speech acceptance, and release approval remain separately required.
 
 The reviewer SHOULD see sentences without generator confidence or category prestige cues where practical, so fluent-looking provenance does not bias acceptance.
 
@@ -979,7 +1015,9 @@ A valid minimal-pair set states:
 
 ### 12.1 Generator role
 
-A language model proposes candidates. It does not certify them.
+Generation proposes candidates and supplies provisional labels. Independent
+linguistic review follows Section 11.3. Data certification remains a separate
+decision.
 
 Project code owns:
 
@@ -1270,7 +1308,7 @@ It MUST include at least:
   "protected_gate_overlap_count": 0,
   "validator_code_revision": "...",
   "config_sha256": "...",
-  "reviewer_approval": "recorded out of band or approved repository identity",
+  "reviewer_approval": "review provenance and hash binding recorded under Section 11.3",
   "limitations": []
 }
 ```
@@ -1511,7 +1549,7 @@ The next promotion-oriented corpus SHOULD follow this order:
 5. Use GaMS or another generator to fill specific measured gaps, not to manufacture the entire corpus through one carrier pattern.
 6. Overgenerate substantially and reject aggressively.
 7. Run all structural fingerprints before any TTS.
-8. Conduct full native-speaker review at the current corpus scale.
+8. Conduct full linguistic review under Stage 7 and Section 11.3.
 9. Synthesize with multiple materially distinct voices or explicitly classify the corpus as acoustically narrow.
 10. Keep all variants of one utterance in one partition.
 11. Select failures only from the accepted pool while enforcing family and voice caps.
@@ -1615,7 +1653,7 @@ Non-negotiable rules:
 - Rows generated:
 - Rows accepted:
 - Rejections by reason:
-- Native-speaker review coverage:
+- Linguistic reviewer type, review provenance, and coverage:
 - Surface unique:
 - Number-masked unique:
 - Entity-masked unique:

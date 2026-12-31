@@ -187,6 +187,15 @@ Non-negotiable rules:
 - Generated text must pass multi-view structural fingerprints,
   concentration analysis, partition-family checks, and Slovenian linguistic
   review before TTS or training.
+- The human lead’s 2026-12-31 decision in
+  [Work Order 0054](docs/work-orders/0054-ai-linguistic-review.md) grants
+  GPT-6.3 Astra high standing permission to approve synthetic Slovenian
+  candidate text linguistically after independent row-by-row review, without
+  native-speaker signoff. Identify it as an AI reviewer, record every outcome
+  and decision provenance, bind the review to the exact corpus hash and row
+  count, and require fresh review and checks on revised text. Follow Stage 7
+  and Section 11.3 of the training-data constitution. Collection, rights,
+  partition, acoustic, training, real-speech and release gates still apply.
 - Training and holdout must be disjoint by content and family, not merely by
   ID; every acoustic variant of one underlying utterance remains in one
   partition.
