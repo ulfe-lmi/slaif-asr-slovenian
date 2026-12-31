@@ -4,16 +4,19 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import multiprocessing
 import random
 import subprocess
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from itertools import batched
 from pathlib import Path
 from typing import Iterator
 
 from slaif_asr.batched_streaming import file_sha256
 from slaif_asr.data_quality import number_masked_form, surface_form
-from slaif_asr.tts import validate_wav
+from slaif_asr.tts import WavInfo, validate_wav
 
 CORPUS_SHA = "e76e55ffd12cfa0000a27579566f0a0604a49376a993027663c082cbefd1aadd"
 OTF_REV = "a7597b683530bdf0307756610730aafd79d0e479"
@@ -28,6 +31,8 @@ ROUND_SIZE = 16_000
 BATCH = 8
 PROBE_SHAPES = (2, 1)
 SUPPLEMENT_ROWS = 792
+WAV_VERIFY_WORKERS = 8
+WAV_VERIFY_BLOCK = 256
 
 
 @dataclass(frozen=True)
@@ -153,7 +158,35 @@ def validate_wo55(certificate: dict, manifest: Path, text_validation: Path, proj
             raise ValueError("Missing WO0055 revision or asset identity")
 
 
-def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS, supplemental: bool = False) -> tuple[list[Clip], list[dict]]:
+def inspect_waveform_pair(paths: tuple[str, str]) -> tuple[Path, WavInfo, str]:
+    path, native = map(Path, paths)
+    if not path.is_absolute():
+        raise ValueError("Training audio path must be absolute")
+    path = path.resolve(strict=True)
+    info = validate_wav(path, sample_rate=16_000)
+    if not native.is_absolute() or not native.is_file():
+        raise ValueError("Expected complete native audio evidence")
+    return path, info, file_sha256(native)
+
+
+def verified_waveform_rows(manifest: Path, workers: int) -> Iterator[tuple[dict, tuple[Path, WavInfo, str]]]:
+    if not 1 <= workers <= WAV_VERIFY_WORKERS:
+        raise ValueError("Invalid CPU WAV verification worker count")
+    if workers == 1:
+        for row in json_rows(manifest):
+            yield row, inspect_waveform_pair((row["audio_filepath"], row["native_audio_filepath"]))
+        return
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+        # Keep memory and queued work bounded. map yields in manifest order,
+        # regardless of which worker finishes a waveform first.
+        for block in batched(json_rows(manifest), WAV_VERIFY_BLOCK):
+            paths = ((row["audio_filepath"], row["native_audio_filepath"]) for row in block)
+            yield from zip(block, pool.map(inspect_waveform_pair, paths, chunksize=4), strict=True)
+
+
+def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS,
+               supplemental: bool = False, workers: int = WAV_VERIFY_WORKERS) -> tuple[list[Clip], list[dict]]:
     originals = list(json_rows(text))
     by_key = {row["candidate_id"]: row for row in originals}
     if supplemental:
@@ -171,7 +204,7 @@ def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS, supple
     seen_hashes: set[str] = set()
     seen_native: set[str] = set()
     clips = []
-    for row in json_rows(manifest):
+    for row, (path, info, native_sha) in verified_waveform_rows(manifest, workers):
         key, wave, voice = row["source_key"], row["wave"], row["voice_style_id"]
         source = by_key.get(key)
         if (source is None or type(wave) is not int or wave not in (1, 2) or voice not in VOICES
@@ -181,15 +214,6 @@ def read_clips(manifest: Path, text: Path, *, rows: int = PROJECTED_ROWS, supple
             raise ValueError("Invalid training clip identity, partition or transcript")
         if supplemental and voice[0] != ("F" if wave == 1 else "M"):
             raise ValueError("Supplement requires F1–F4 in wave 1 and M1–M4 in wave 2")
-        path = Path(row["audio_filepath"])
-        if not path.is_absolute():
-            raise ValueError("Training audio path must be absolute")
-        path = path.resolve(strict=True)
-        info = validate_wav(path, sample_rate=16_000)
-        native = Path(row["native_audio_filepath"])
-        if not native.is_absolute() or not native.is_file():
-            raise ValueError("Expected complete native audio evidence")
-        native_sha = file_sha256(native)
         if native_sha != row["native_audio_sha256"] or native_sha in seen_native:
             raise ValueError("Invalid or repeated native waveform")
         duration = row["duration"]

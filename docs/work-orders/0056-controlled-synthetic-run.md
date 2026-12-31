@@ -88,7 +88,12 @@ software, the probe result and the batch shape in a private immutable run lock
 before step one. The delegated admission must pin the immutable runner
 revision, execution identity hash, probe receipt hash, and exact exposure
 plan. Use the runner's `check-lock` stage on CPU to recompute the lock with
-the admitted artifacts and probe receipt. It neither claims the run nor
+the admitted artifacts and probe receipt. Run the independent CPU `verify`
+stage while approval is pending once the certificates are available. Wave
+intake verifies every final PCM waveform and native hash in bounded blocks
+with eight CPU workers, then consumes the results in manifest order. The
+training preflight repeats the checks before acquiring the GPU lock.
+The `check-lock` stage neither claims the run nor
 opens the GPU lock. Training must reproduce that candidate lock against the
 actual device before its first update. Use the admitted runner revision from
 a detached checkout for recovery. Store the admission in a separate

@@ -218,11 +218,12 @@ class ManifestTests(unittest.TestCase):
                                  native_audio_filepath=str(native), native_audio_sha256=native_sha))
             manifest = root / "manifest.jsonl"
 
-            def check():
+            def check(workers=1):
                 manifest.write_text("".join(json.dumps(row) + "\n" for row in rows))
-                return read_clips(manifest, text, rows=1, supplemental=True)
+                return read_clips(manifest, text, rows=1, supplemental=True, workers=workers)
 
             clips, accepted = check()
+            self.assertEqual(check(workers=2), (clips, accepted))
             self.assertEqual(len(clips), 8)
             self.assertEqual(accepted, [original])
             rows[0]["wave"] = 2
@@ -230,8 +231,9 @@ class ManifestTests(unittest.TestCase):
                 check()
             rows[0]["wave"] = 1
             rows[0]["native_audio_sha256"] = rows[1]["native_audio_sha256"]
-            with self.assertRaisesRegex(ValueError, "native waveform"):
-                check()
+            for workers in (1, 2):
+                with self.assertRaisesRegex(ValueError, "native waveform"):
+                    check(workers=workers)
 
 
 class ProjectionTests(unittest.TestCase):
