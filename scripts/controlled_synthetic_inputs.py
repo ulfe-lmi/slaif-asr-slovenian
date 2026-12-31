@@ -21,12 +21,12 @@ EVAL_REV = "7fd3594041b13443d202262562b260d64dc8902d"
 PROFILE_SHA = "ee93dce63a0b5f47b4bc2426d932fe04ccc4a161e13d40349578afabe4fdce40"
 VOICES = tuple(f"{gender}{number}" for gender in "FM" for number in range(1, 5))
 SEED = 1234
+ORIGINAL_ROWS = 64_000
 ROUNDS = 8
 ROUND_SIZE = 16_000
 BATCH = 8
 PROBE_SHAPES = (2, 1)
 SUPPLEMENT_ROWS = 792
-V5_TEXT_NAME = "fixed-combined-training-text.local.jsonl"
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,30 @@ def committed_json(path: Path) -> dict:
     return json.loads(committed)
 
 
-def validate_wo55(certificate: dict, manifest: Path, text: Path, text_validation: Path) -> None:
+def verify_projection(original: Path, exclusions: Path, text: Path) -> tuple[int, dict]:
+    if file_sha256(original) != CORPUS_SHA:
+        raise ValueError("Original v5 source hash mismatch")
+    excluded = json.loads(exclusions.read_bytes())
+    if not isinstance(excluded, list) or any(type(key) is not str or not key for key in excluded):
+        raise ValueError("Exclusions must be an array of nonempty candidate IDs")
+    omitted = set(excluded)
+    if not omitted or len(omitted) != len(excluded):
+        raise ValueError("Missing or repeated quarantine identity")
+    originals = original.read_bytes().splitlines(keepends=True)
+    ids = [json.loads(line)["candidate_id"] for line in originals]
+    if len(ids) != ORIGINAL_ROWS or len(set(ids)) != ORIGINAL_ROWS or not omitted <= set(ids):
+        raise ValueError("Exclusions are outside the original approved v5 membership")
+    retained = b"".join(line for line, key in zip(originals, ids, strict=True) if key not in omitted)
+    count = len(ids) - len(omitted)
+    projected_sha = hashlib.sha256(retained).hexdigest()
+    if not count or count % 32 or file_sha256(text) != projected_sha:
+        raise ValueError("Projected membership, bytes or size differ from the original minus exclusions")
+    return count, {"original_text_sha256": CORPUS_SHA, "exclusion_sha256": file_sha256(exclusions),
+                   "projected_text_sha256": projected_sha, "projected_rows": count}
+
+
+def validate_wo55(certificate: dict, manifest: Path, text_validation: Path,
+                   projection: dict) -> None:
     required = {
         "schema_version": "1.0", "work_order": "0055", "scope": "DIAGNOSTIC_ONLY",
         "audio_status": "STAGE9_PASSED", "training_work_order": "0056",
@@ -89,14 +112,18 @@ def validate_wo55(certificate: dict, manifest: Path, text: Path, text_validation
         raise ValueError("Unexpected WO0055 certificate status")
     if certificate.get("stage9", {}).get("status") != "PASSED" or certificate["stage9"].get("outlier_count") != 0:
         raise ValueError("Missing WO0055 Stage 9 evidence")
+    count = projection["projected_rows"]
+    if certificate.get("projection") != projection:
+        raise ValueError("WO0055 certificate does not bind the reviewed projection")
     if (certificate.get("semantic_rows"), certificate.get("holdout_rows"), certificate.get("audio_rows"),
-            certificate.get("clips_per_wave")) != (64_000, 96, 128_000, 64_000):
+            certificate.get("clips_per_wave")) != (count, 96, 2 * count, count):
         raise ValueError("Unexpected WO0055 cardinality")
     report = json.loads(text_validation.read_bytes())
     checks = report.get("checks", {})
     if (report.get("final_text_status") != "TEXT_ACCEPTED"
-            or report.get("row_counts") != {"selected_training": 64_000, "synthetic_holdout": 96}
-            or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": 64_096}
+            or report.get("row_counts") != {"selected_training": count, "synthetic_holdout": 96}
+            or report.get("input_partition_byte_hashes", {}).get("selected_training") != projection["projected_text_sha256"]
+            or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": count + 96}
             or not checks or any(status != "PASSED" for status in checks.values())
             or checks != certificate.get("text_checks")
             or report.get("repository_revision") != certificate.get("text_validation_revision")):
@@ -106,8 +133,7 @@ def validate_wo55(certificate: dict, manifest: Path, text: Path, text_validation
         length = 64 if field.endswith("sha256") else 40
         if not isinstance(value, str) or len(value) != length or any(c not in "0123456789abcdef" for c in value):
             raise ValueError("Missing WO0055 revision or asset identity")
-    if (certificate.get("input_sha256", {}).get(V5_TEXT_NAME) != CORPUS_SHA or file_sha256(text) != CORPUS_SHA
-            or file_sha256(manifest) != certificate.get("manifest_sha256")
+    if (file_sha256(manifest) != certificate.get("manifest_sha256")
             or file_sha256(text_validation) != certificate.get("text_validation_sha256")):
         raise ValueError("WO0055 source or manifest hash mismatch")
 

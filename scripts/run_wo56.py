@@ -25,10 +25,10 @@ else:
     sys.path.insert(0, str(ROOT))
 
 from controlled_synthetic_inputs import (
-    BATCH, CORPUS_SHA, EVAL_REV, OTF_REV, PROBE_SHAPES, PROFILE_SHA, ROUNDS, ROUND_SIZE,
+    BATCH, EVAL_REV, OTF_REV, PROBE_SHAPES, PROFILE_SHA, ROUNDS, ROUND_SIZE,
     SEED, SUPPLEMENT_ROWS, audit_sample, canonical_sha, check_holdout_independence,
     committed_json, exposure_plan, git_head, json_rows, read_clips, require_clean_pin,
-    select_probe_shape, validate_wo55,
+    select_probe_shape, validate_wo55, verify_projection,
 )
 from slaif_asr.batched_streaming import (
     NvidiaSmiMonitor, StreamingRecord, build_nemo_command, file_sha256, make_batches,
@@ -132,12 +132,13 @@ def evaluation_inputs(args, recipe: dict) -> tuple[dict, dict, list[dict]]:
 
 def training_inputs(args, holdout: list[dict]) -> tuple:
     primary = read_json(args.wo55_certificate)
-    validate_wo55(primary, args.manifest, args.text, args.text_validation)
-    base, originals = read_clips(args.manifest, args.text)
+    count, projection = verify_projection(args.original_text, args.exclusions, args.text)
+    validate_wo55(primary, args.manifest, args.text_validation, projection)
+    base, originals = read_clips(args.manifest, args.text, rows=count)
     check_holdout_independence(originals, holdout)
     identities = {
         "wo55_certificate_sha256": file_sha256(args.wo55_certificate),
-        "manifest_sha256": file_sha256(args.manifest), "text_sha256": CORPUS_SHA,
+        "manifest_sha256": file_sha256(args.manifest), "projection": projection,
         "text_validation_sha256": file_sha256(args.text_validation),
     }
     options = (args.supplement_certificate, args.supplement_text, args.supplement_manifest,
@@ -188,7 +189,7 @@ def training_inputs(args, holdout: list[dict]) -> tuple:
         ).hexdigest()
         combined_report = read_json(args.joint_validation)
         standalone_report = read_json(args.supplement_standalone_validation)
-        for report, count, text_hash in ((combined_report, 64_792, combined),
+        for report, count, text_hash in ((combined_report, count + SUPPLEMENT_ROWS, combined),
                                         (standalone_report, SUPPLEMENT_ROWS, selected_sha)):
             if (report.get("final_text_status") != "TEXT_ACCEPTED"
                     or report.get("row_counts") != {"selected_training": count, "synthetic_holdout": 96}
@@ -572,6 +573,7 @@ def check_admission(args, identities: dict, eval_ids: dict, plan: list, identity
         "fidelity_audit_sha256": file_sha256(receipt), "inputs": identities,
         "evaluation_inputs": eval_ids, "rounds": ROUNDS, "exposures": exposures,
         "optimizer_steps": exposures // BATCH, "plan_sha256": schedule_sha(plan),
+        "round_exposures": len(plan[0]),
     }
     reviewer = admission.get("reviewer", {})
     if (any(type(admission.get(key)) is not type(value) or admission[key] != value
@@ -861,7 +863,7 @@ def main() -> None:
     parser.add_argument("stage", choices=("verify", "probe", "audit", "train", "evaluate"))
     for name in ("output", "checkpoint", "eval-root", "nemo-root"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text",
+    for name in ("gate-runs", "synthetic-runs", "holdout-text", "wo55-certificate", "manifest", "text", "original-text", "exclusions",
                  "text-validation", "supplement-certificate", "supplement-text", "supplement-manifest",
                  "supplement-selected", "supplement-rights", "supplement-standalone-validation", "joint-validation", "admission", "base-report", "gpu-lock"):
         parser.add_argument(f"--{name}", type=Path)
@@ -875,7 +877,8 @@ def main() -> None:
     ):
         parser.error("Both original gate roots and the certified synthetic text are required")
     if args.stage in ("verify", "audit", "train") and not (
-        args.wo55_certificate and args.manifest and args.text and args.text_validation
+        args.wo55_certificate and args.manifest and args.text and args.original_text
+        and args.exclusions and args.text_validation
     ):
         parser.error("WO0055 certificate and exact private inputs are required")
     if args.stage == "train" and args.admission is None:
@@ -898,7 +901,7 @@ def main() -> None:
             splits, eval_ids, holdout = evaluation_inputs(args, recipe)
         if args.stage in ("verify", "audit", "train"):
             base, supplement, inputs = training_inputs(args, holdout)
-            plan = exposure_plan(base, supplement)
+            plan = exposure_plan(base, supplement, round_size=inputs["projection"]["projected_rows"] // 4)
         if args.stage == "verify":
             print(f"CPU verification passed. Planned exposures: {sum(map(len, plan))}.")
             print(f"Exposure plan SHA-256: {schedule_sha(plan)}")

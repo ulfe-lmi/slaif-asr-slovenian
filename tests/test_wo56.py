@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from controlled_synthetic_inputs import (
     Clip, VOICES, audit_sample, check_holdout_independence, exposure_plan,
-    read_clips, select_probe_shape,
+    read_clips, select_probe_shape, verify_projection,
 )
 from run_wo56 import BASE_SHA, EVAL_REV, GATES, NEMO_REV, RATES, recover, save_recovery, verified_base_report
 
@@ -123,6 +123,33 @@ class ManifestTests(unittest.TestCase):
             rows[0]["native_audio_sha256"] = rows[1]["native_audio_sha256"]
             with self.assertRaisesRegex(ValueError, "native waveform"):
                 check()
+
+
+class ProjectionTests(unittest.TestCase):
+    def test_projection_is_exact_original_minus_quarantine_in_original_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original, excluded, projected = [root / name for name in ("original", "excluded", "projected")]
+            rows = [json.dumps({"candidate_id": str(i), "target_text": "Preizkus."}) + "\n"
+                    for i in range(64)]
+            original.write_text("".join(rows))
+            selected = "".join(rows[::2])
+            projected.write_text(selected)
+            omitted = [str(i) for i in range(1, 64, 2)]
+            excluded.write_text(json.dumps(omitted))
+            with patch("controlled_synthetic_inputs.ORIGINAL_ROWS", 64), patch(
+                "controlled_synthetic_inputs.CORPUS_SHA", hashlib.sha256(original.read_bytes()).hexdigest(),
+            ):
+                count, projection = verify_projection(original, excluded, projected)
+                self.assertEqual(count, 32)
+                self.assertEqual(projection["projected_text_sha256"], hashlib.sha256(selected.encode()).hexdigest())
+                projected.write_text("".join(rows[::2][::-1]))
+                with self.assertRaisesRegex(ValueError, "Projected membership"):
+                    verify_projection(original, excluded, projected)
+                projected.write_text(selected)
+                excluded.write_text(json.dumps(omitted + [omitted[0]]))
+                with self.assertRaisesRegex(ValueError, "repeated"):
+                    verify_projection(original, excluded, projected)
 
 
 class BaseEvidenceTests(unittest.TestCase):

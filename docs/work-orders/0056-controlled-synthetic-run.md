@@ -32,7 +32,7 @@ storage. The accepted parent remains `none`.
   training. A training-time OOM fails the run. This diagnostic makes no
   minibatch equivalence claim.
 - Consume both verified WO0055 waves once, four rounds per wave. Each round
-  has 16,000 v5 exposures. If the optional supplement qualifies, mix in 792
+  has N/4 v5 exposures, where N is the single reviewed projected subset size and N is divisible by 32. If the optional supplement qualifies, mix in 792
   exposures per round (one per supplement text). Select the first 792 of
   the 794 approved originals by ascending SHA-256 of UTF-8
   `wo55:<candidate_id>`. Require each selected original in all eight voices
@@ -40,8 +40,9 @@ storage. The accepted parent remains `none`.
   the supplement, internal TTS and ASR training rights as confirmed by the
   human lead, and joint text, family, protected-overlap and audio admission.
   Lock exactly one plan in the committed WO0056 admission certificate:
-  128,000 exposures and 16,000 steps for v5 only, or 134,336 exposures and
-  16,792 steps with the supplement. A failed or unavailable supplement can
+  2 × N exposures and N/4 optimizer steps for v5 only. Admitting the supplement
+  adds 6,336 exposures and 792 optimizer steps. Every round has N/4 exposures,
+  plus 792 if admitted, divided into exact batches of eight. A failed or unavailable supplement can
   be excluded only before that certificate is issued. Keep only the final checkpoint.
   An interrupted run may resume only from the latest complete private
   recovery state under the same run lock, with the same model, optimizer,
@@ -59,8 +60,14 @@ storage. The accepted parent remains `none`.
 
 ## CPU preflight and run identity
 
-Use the committed WO0055 audio certificate, the original committed v5 text
-identity and the exact local manifests. Validate one clip per wave per source
+Use the verified WO0055 audio certificate, exact local manifests, and the
+original committed v5 text identity. Keep the original unchanged. Require
+a private JSON array of excluded candidate IDs and verify the projection as
+the original rows minus those exclusions in original order without text
+edits. Bind the original SHA-256, exclusion-list SHA-256, projected SHA-256 and
+reviewed size N to the WO0055 certificate and the independently locked
+WO0056 admission certificate. Require the projected corpus to pass the
+structural, protected-overlap and linguistic checks in a fresh report. Validate one clip per wave per source
 key, distinct voices across waves, voice balance in each wave, exact text,
 PCM16 mono 16 kHz, duration and every whole-WAV hash. Verify the original
 ordered FLEURS-v2 and ARTUR-J certificates against all local references and
@@ -131,7 +138,7 @@ exposure plan hash and counts, and pronunciation/fidelity decision to this
 one diagnostic. Keep training eligibility false. The private-to-public bridge is the
 SHA-256 of each exact private certificate and validation receipt in the
 committed WO0056 admission certificate. For the supplement, bind the combined
-64,792-training-row and 96-holdout-row validation report and reject any
+(N + 792)-training-row and 96-holdout-row validation report and reject any
 native or final waveform digest shared across the two training manifests.
 Raw certificates that
 contain hardware identifiers and private outputs remain local. Git evidence
