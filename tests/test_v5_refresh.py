@@ -1,4 +1,7 @@
 from collections import Counter
+from dataclasses import asdict
+from types import SimpleNamespace
+import wave
 import os
 from pathlib import Path
 import tempfile
@@ -6,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts import run_v5_refresh as refresh
+from slaif_asr.acoustic_quality import read_audio_stats
 
 
 def fixture():
@@ -84,6 +88,21 @@ class V5RefreshTest(unittest.TestCase):
                 command.assert_called_once_with(
                     ["nvidia-smi", "-i", "1", "--query-gpu=uuid", "--format=csv,noheader"], text=True
                 )
+
+    def test_reused_final_stats_and_native_header_match_full_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "native.wav"
+            with wave.open(str(target), "wb") as stream:
+                stream.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
+                stream.writeframes(b"\x10\x07\xf0\xf8" * 4410)
+            original = read_audio_stats(target)
+            self.assertEqual(refresh.native_header(target), original.frames)
+            self.assertEqual(refresh.sha256_file(target), original.sha256)
+            cached = SimpleNamespace(**asdict(original))
+            self.assertEqual(vars(cached), vars(read_audio_stats(target)))
+            target.write_bytes(target.read_bytes()[:-2])
+            with self.assertRaisesRegex(ValueError, "Truncated"):
+                refresh.native_header(target)
 
     def test_input_mode_guard(self):
         with tempfile.TemporaryDirectory() as folder:

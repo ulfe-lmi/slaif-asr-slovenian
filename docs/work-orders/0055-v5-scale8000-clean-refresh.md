@@ -84,11 +84,16 @@ The 160-character limit is a conservative new cutoff. WO0053 measured the
 throughput.
 
 A run lock prevents overlapping commands. Each batch becomes durable as a
-directory after its receipt and WAVs have been written. Resume checks
-completed batches and reproduces missing batches with the original plan,
-voice and seed. Interrupted temporary directories are outside the inventory.
-Committed outliers and checksum or provenance failures block the run and
-remain available for review. Do not retry failed quality checks to select a
+directory after its receipt and WAVs have been written. Resume verifies
+completed batch receipts and reproduces missing batches with the original
+plan, voice and seed. Wave 2 can start after wave 1 receipts are complete.
+Reuse the render-time final waveform measurements. Finalization performs
+one independent parallel full audit across both waves, with 12 CPU workers
+by default and a cap of 16, subject to CPU quota and affinity. Native checks
+read the WAV header and last frame and verify the whole-file SHA-256. The
+final WAVs get all original sample-based checks. Interrupted temporary
+directories are outside the inventory. Outliers and checksum or provenance
+failures block certification and remain available for review. Do not retry failed quality checks to select a
 better sample. Stop on repeated memory or provider failures and review the
 concurrency plan.
 
@@ -151,7 +156,10 @@ verified assets external. Invoke the runner with `PYTHONPATH=.` and
    `python scripts/run_v5_refresh.py render --wave 1 --approved-commit <commit> --gpu-uuid <uuid> --gpu-python <asr-python> --assets <model-dir>`
    with the pinned Supertonic Python and GPU 1 environment. Repeat for wave 2.
 3. Run `python scripts/run_v5_refresh.py finalize` on CPU with the same
-   pinned runtime. Review both outlier files and the certificate. Commit
+   pinned runtime. The initial text-preflight commit `fa4d015` remains valid
+   for the audio audit performance revision. The runner verifies the original
+   report and unchanged validator implementation, config and protected
+   metadata. The certificate records both revisions. Review both outlier files and the certificate. Commit
    privacy-safe aggregate evidence only after the actual outcome is known.
 4. Verify CPU unit tests, shell syntax, tracked Python compilation and Git
    whitespace before review. Record GPU execution, stages and checks as

@@ -16,7 +16,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from wave import Error as wave_error
+import wave as wav_file
+from wave import Error as WaveError
+from types import SimpleNamespace
 
 from slaif_asr import supertonic3_tts as st
 from slaif_asr.acoustic_quality import read_audio_stats
@@ -44,6 +46,7 @@ HELPER_SHA = "339f4e96920e399d6abc6fdd762bbb03181a866bef030f001556de0b3e1282c2"
 ASSET_SHA = "c2ef7787750f10636ba30fbe426411802c09fdc0764e2935cca51be42d906136"
 VERSIONS = {"supertonic": "1.3.1", "onnxruntime-gpu": "1.23.2", "numpy": "2.2.6", "soundfile": "0.14.0"}
 MODEL_REVISION = "724fb5abbf5502583fb520898d45929e62f02c0b"
+TEXT_PREFLIGHT_REVISION = "fa4d015778ff71dc3c48defe77025949e4f7f04c"
 ROWS = 64000
 HOLDOUT_ROWS = 96
 BATCH = 32
@@ -140,7 +143,13 @@ def require_preflight(root, commit):
     path = root / "text-validation.json"
     private_path(path, 0o600)
     report = load_json(path)
-    if (report["repository_revision"] != commit or report["final_text_status"] != "TEXT_ACCEPTED"
+    text_revision = report["repository_revision"]
+    if text_revision == TEXT_PREFLIGHT_REVISION and text_revision != commit:
+        if git("diff", text_revision, commit, "--", "slaif_asr", "configs/data_quality", "docs/evaluation-gates"):
+            raise ValueError("Text validator inputs or implementation changed")
+    elif text_revision != commit:
+        raise ValueError("Unexpected text preflight revision")
+    if (report["final_text_status"] != "TEXT_ACCEPTED"
             or report["configuration_sha256"] != canonical_json_sha256(load_json(TEXT_CONFIG))
             or report["row_counts"] != {"selected_training": ROWS, "synthetic_holdout": HOLDOUT_ROWS}
             or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": ROWS + HOLDOUT_ROWS}
@@ -262,7 +271,9 @@ def render_worker(root, wave, batches, config, run):
                 record["audio_filepath"] = str(destination / final)
                 record["gpu_uuid"] = run["gpu_uuid"]
                 record["execution_provider"] = "CUDAExecutionProvider"
-                record["outliers"] = wo53.problems(read_audio_stats(stage / final), quality)
+                for name in (native, final):
+                    (stage / name).chmod(0o600)
+                record["outliers"] = wo53.problems(SimpleNamespace(**stats), quality)
                 records.append(record)
             atomic_write_jsonl(stage / "clips.local.jsonl", records)
             atomic_write_json(stage / "receipt.json", {
@@ -313,15 +324,14 @@ def render(root, wave, rows, args, commit, preflight_sha):
     else:
         atomic_write_json(receipt, run)
     if wave == 2:
-        audit_wave(root, 1, rows, run)
+        completed_batches(root, 1, plan_batches(rows, 1), run, require_all=True)
     wave_root = root / f"wave-{wave}"
     wave_root.mkdir(mode=0o700, exist_ok=True)
     private_path(wave_root, 0o700)
     batches = plan_batches(rows, wave)
-    # Check completed batches before resuming; leave their content intact.
-    audit_wave(root, wave, rows, run, allow_pending=True)
+    completed = completed_batches(root, wave, batches, run)
     for stage, limit in zip(stage_sets(batches), (8, 2)):
-        pending = [batch for batch in stage if not batch_dir(root, wave, batch[0]).exists()]
+        pending = [batch for batch in stage if batch[0] not in completed]
         if pending:
             instances = next(count for count in (8, 4, 2, 1) if count <= min(limit, len(pending)))
             with ProcessPoolExecutor(max_workers=instances, mp_context=multiprocessing.get_context("spawn")) as pool:
@@ -329,34 +339,61 @@ def render(root, wave, rows, args, commit, preflight_sha):
                          for shard in wo53.split_batches(pending, instances)]
                 for task in tasks:
                     task.result()
-    audit_wave(root, wave, rows, run)
+    completed_batches(root, wave, batches, run, require_all=True)
 
 
-def audit_wave(root, wave, rows, run, allow_pending=False):
-    wo53 = helper(root)
-    quality = load_json(QUALITY)
-    records, outliers = [], []
-    expected = plan_batches(rows, wave)
+def check_batch_receipt(directory, digest, run_hash):
+    private_path(directory, 0o700)
+    for name in ("receipt.json", "clips.local.jsonl"):
+        private_path(directory / name, 0o600)
+    receipt = load_json(directory / "receipt.json")
+    sessions = receipt["providers"]["sessions"]
+    if (receipt["run_sha256"] != run_hash or receipt["batch_sha256"] != digest
+            or sessions.keys() != {"duration_predictor", "text_encoder", "vector_estimator", "vocoder"}
+            or any(not value or value[0] != "CUDAExecutionProvider" for value in sessions.values())):
+        raise ValueError("Batch receipt mismatch")
+
+
+def completed_batches(root, wave, batches, run, require_all=False):
     wave_root = root / f"wave-{wave}"
     private_path(wave_root, 0o700)
-    if {entry.name for entry in wave_root.glob("batch-*")} - {
-        batch_dir(root, wave, index).name for index, _ in expected
-    }:
-        raise ValueError("Unexpected batch directory")
-    for index, pairs in expected:
+    entries = {entry.name for entry in wave_root.glob("batch-*")}
+    expected = {batch_dir(root, wave, index).name for index, _ in batches}
+    if entries - expected or (require_all and entries != expected):
+        raise ValueError("Unexpected batch inventory")
+    completed = set()
+    run_hash = canonical_json_sha256(run)
+    for index, pairs in batches:
         directory = batch_dir(root, wave, index)
-        if allow_pending and not directory.exists():
-            continue
-        private_path(directory, 0o700)
+        if directory.name in entries:
+            digest, _ = batch_identity(wave, index, pairs)
+            check_batch_receipt(directory, digest, run_hash)
+            completed.add(index)
+    return completed
+
+
+def native_header(path):
+    with wav_file.open(str(path), "rb") as wav:
+        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (44100, 1, 2, "NONE"):
+            raise ValueError("Unexpected native WAV format")
+        frames = wav.getnframes()
+        if frames <= 0:
+            raise ValueError("Empty native WAV")
+        wav.setpos(frames - 1)
+        if len(wav.readframes(1)) != 2:
+            raise ValueError("Truncated native WAV")
+        return frames
+
+
+def audit_shard(root, wave, batches, run):
+    wo53 = helper(root)
+    quality = load_json(QUALITY)
+    run_hash = canonical_json_sha256(run)
+    records, outliers = [], []
+    for index, pairs in batches:
+        directory = batch_dir(root, wave, index)
         digest, seed = batch_identity(wave, index, pairs)
-        for name in ("receipt.json", "clips.local.jsonl"):
-            private_path(directory / name, 0o600)
-        receipt = load_json(directory / "receipt.json")
-        sessions = receipt["providers"]["sessions"]
-        if (receipt["run_sha256"] != canonical_json_sha256(run) or receipt["batch_sha256"] != digest
-                or sessions.keys() != {"duration_predictor", "text_encoder", "vector_estimator", "vocoder"}
-                or any(not value or value[0] != "CUDAExecutionProvider" for value in sessions.values())):
-            raise ValueError("Batch receipt mismatch")
+        check_batch_receipt(directory, digest, run_hash)
         clips = load_jsonl(directory / "clips.local.jsonl")
         if len(clips) != BATCH:
             raise ValueError("Incomplete batch receipt")
@@ -371,24 +408,48 @@ def audit_wave(root, wave, rows, run, allow_pending=False):
             private_path(native, 0o600)
             try:
                 stats = read_audio_stats(final)
-                native_stats = read_audio_stats(native)
-            except (OSError, ValueError, EOFError, wave_error):
+                native_frames = native_header(native)
+                native_sha = sha256_file(native)
+            except (OSError, ValueError, EOFError, WaveError):
                 outliers.append({"clip_id": clip["clip_id"], "wave": wave, "reasons": ["invalid_wav"]})
                 continue
             if (clip["audio_filepath"] != str(final) or clip["native_audio_filepath"] != str(native)
-                    or clip["audio_sha256"] != stats.sha256 or clip["native_audio_sha256"] != native_stats.sha256
+                    or clip["audio_sha256"] != stats.sha256 or clip["native_audio_sha256"] != native_sha
                     or clip["duration"] != round(stats.duration_seconds, 6)):
                 raise ValueError("WAV identity mismatch")
             reasons = wo53.problems(stats, quality)
-            if (native_stats.sample_rate, native_stats.channels, native_stats.sample_width) != (44100, 1, 2):
-                reasons.append("native_format")
-            if abs(stats.frames - native_stats.frames * 16000 / 44100) > 1:
+            if abs(stats.frames - native_frames * 16000 / 44100) > 1:
                 reasons.append("conversion_frame_count")
             if reasons:
                 outliers.append({"clip_id": clip["clip_id"], "wave": wave, "reasons": reasons})
             records.append(clip)
-    atomic_write_jsonl(root / f"wave-{wave}-outliers.local.jsonl", outliers)
-    if outliers:
+    return records, outliers
+
+
+def audit_waves(root, waves, run, worker_limit):
+    records, outliers = [], {}
+    worker_count = min(worker_limit, len(os.sched_getaffinity(0)))
+    quota_path = Path("/sys/fs/cgroup/cpu.max")
+    if quota_path.is_file():
+        quota, period = quota_path.read_text().split()
+        if quota != "max":
+            worker_count = min(worker_count, max(1, int(quota) // int(period)))
+    with ProcessPoolExecutor(max_workers=worker_count, mp_context=multiprocessing.get_context("spawn")) as pool:
+        tasks = []
+        for wave, batches in waves:
+            completed_batches(root, wave, batches, run, require_all=True)
+            outliers[wave] = []
+            for slot in range(worker_count):
+                shard = batches[slot::worker_count]
+                if shard:
+                    tasks.append((wave, pool.submit(audit_shard, root, wave, shard, run)))
+        for wave, task in tasks:
+            clips, problems = task.result()
+            records.extend(clips)
+            outliers[wave].extend(problems)
+    for wave, problems in outliers.items():
+        atomic_write_jsonl(root / f"wave-{wave}-outliers.local.jsonl", problems)
+    if any(outliers.values()):
         raise ValueError("Stage 9 waveform outliers require review")
     return records
 
@@ -413,7 +474,7 @@ def verify_collection(records):
     return {str(wave): {voice: waves[wave, voice] for voice in STYLES} for wave in (1, 2)}
 
 
-def finalize(root, rows, commit, preflight_sha):
+def finalize(root, rows, commit, preflight_sha, audit_workers):
     run = load_json(root / "run.json")
     if (run["commit"], run["text_validation_sha256"], run["quality_sha256"], run["dependency"]) != (
         commit, preflight_sha, sha256_file(QUALITY), WO53
@@ -421,7 +482,7 @@ def finalize(root, rows, commit, preflight_sha):
         raise ValueError("Run receipt mismatch")
     if (root / "certificate.json").exists():
         raise FileExistsError("Certificate already exists")
-    records = audit_wave(root, 1, rows, run) + audit_wave(root, 2, rows, run)
+    records = audit_waves(root, [(wave, plan_batches(rows, wave)) for wave in (1, 2)], run, audit_workers)
     try:
         balance = verify_collection(records)
     except ValueError as exc:
@@ -436,6 +497,7 @@ def finalize(root, rows, commit, preflight_sha):
         "semantic_rows": ROWS, "holdout_rows": HOLDOUT_ROWS, "audio_rows": len(records),
         "clips_per_wave": ROWS, "voice_counts_by_wave": balance,
         "text_validation_sha256": preflight_sha, "input_sha256": INPUT_HASHES,
+        "text_validation_revision": load_json(root / "text-validation.json")["repository_revision"],
         "stage9": {"status": "PASSED", "checks": ["membership", "provenance", "provider", "format", "duration",
                     "silence", "amplitude", "clipping", "native_and_final_digest", "uniqueness", "voice_balance"],
                    "thresholds_sha256": sha256_file(QUALITY), "outlier_count": 0},
@@ -461,6 +523,7 @@ def main():
     parser.add_argument("--root", type=Path, default=os.getenv("REFRESH_ROOT"))
     parser.add_argument("--approved-commit")
     parser.add_argument("--wave", type=int, choices=(1, 2))
+    parser.add_argument("--audit-workers", type=int, choices=range(1, 17), default=12)
     parser.add_argument("--gpu-uuid")
     parser.add_argument("--gpu-python", type=Path)
     parser.add_argument("--assets", type=Path)
@@ -482,7 +545,7 @@ def main():
             if args.stage == "render":
                 render(args.root, args.wave, rows, args, commit, report_sha)
             else:
-                finalize(args.root, rows, commit, report_sha)
+                finalize(args.root, rows, commit, report_sha, args.audit_workers)
     print(f"WO0055 {args.stage} completed")
 
 
