@@ -163,3 +163,29 @@ free capacity before issuing more packets. Final canonical comparisons
 can run in separate private CPU processes after staging the same
 content-addressed prior inputs, final snapshot and packet ledger. GPU
 visibility stays disabled.
+
+For isolated CPU execution, freeze the reviewed 4,096 originals and their
+exact decisions from the final local snapshot. Transfer only the three files
+in `frozen/` to the private CPU run root, with the same prior inputs verified
+there. Keep the unaccepted generator corpus and all unrelated decision
+records local.
+
+```bash
+python3.12 scripts/review_mistral_growth.py --root "$ADMISSION" freeze \
+  --final-sha256 "$FINAL_CANDIDATE_SHA256"
+sha256sum "$ADMISSION/frozen/freeze.json"
+
+# In the second private CPU environment after staging the pinned prior files
+python3.12 scripts/review_mistral_growth.py --root "$CPU_ADMISSION" validate \
+  --scope new --final-sha256 "$FINAL_CANDIDATE_SHA256" --freeze-sha256 "$FREEZE_SHA256" &
+new_pid=$!
+python3.12 scripts/review_mistral_growth.py --root "$CPU_ADMISSION" validate \
+  --scope joint --final-sha256 "$FINAL_CANDIDATE_SHA256" --freeze-sha256 "$FREEZE_SHA256" &
+joint_pid=$!
+wait "$new_pid"
+wait "$joint_pid"
+```
+
+The capsule binds every transferred original to an explicit acceptance and
+the final immutable generator snapshot. It carries a pending status. Both
+canonical reports must pass independently before text admission.

@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +27,20 @@ class GrowthReviewTest(unittest.TestCase):
             ledger = {"a": {"outcome": "ACCEPT"}, "b": {"outcome": "DEFER"},
                       "c": {"outcome": "REJECT_DOMAIN"}}
             self.assertEqual(review.packet_budget({"a", "b", "c", "d"}, ledger), 4)
+
+    def test_frozen_review_binds_the_exact_transfer_bytes(self):
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            with patch.object(review, "approved_originals", return_value=(
+                    {"plan_sha256": "plan", "snapshot_receipt_sha256": "receipt"},
+                    b'{"candidate_id":"fixture"}\n', b'{"outcome":"ACCEPT"}\n')):
+                review.freeze(root, "final")
+            receipt_sha = dq.sha256_file(root / "frozen/freeze.json")
+            originals, _ = review.read_frozen(root, "final", receipt_sha)
+            self.assertEqual(originals, b'{"candidate_id":"fixture"}\n')
+            (root / "frozen/reviewed-originals.local.jsonl").write_text("different")
+            with self.assertRaises(ValueError):
+                review.read_frozen(root, "final", receipt_sha)
 
     def test_mixed_cells_are_served_with_stable_balance(self):
         rows = {str(i): ({"domain": f"domain-{i % 3}", "generation": {"register": f"register-{i % 2}"}}, b"")

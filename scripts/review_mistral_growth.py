@@ -595,26 +595,85 @@ def record_packet(root, args):
     print(json.dumps({"recorded": len(result), "counts": dict(Counter(row["outcome"] for row in result))}))
 
 
-def validate(root, scope, final_sha):
+def approved_originals(root, final_sha):
     state, rows = current(root)
     if final_sha != state["source_sha256"] or state["snapshot_name"] != "checkpoint-1024":
         raise ValueError("Review rows have not been reconciled to the final generation snapshot")
-    _, _, prior, all_reviews, holdout_reviews, _ = verify_prior(root)
     ledger = decisions(root)
     accepted = [key for key in rows if key in ledger and ledger[key]["outcome"] == "ACCEPT"]
     if len(accepted) != TARGET or not set(accepted) <= set(state["eligible"]):
         raise ValueError("Exact reviewed target has not been reached")
     if any(ledger[key]["original_row_sha256"] != digest_line(rows[key][1]) for key in accepted):
         raise ValueError("Reviewed bytes differ from the final source snapshot")
+    return state, joins(*(rows[key][1] for key in accepted)), joins(*(
+        (json.dumps(ledger[key], sort_keys=True) + "\n").encode() for key in accepted
+    ))
+
+
+def freeze(root, final_sha):
+    state, originals, reviews = approved_originals(root, final_sha)
+    destination = root / "frozen"
+    destination.mkdir(mode=0o700, exist_ok=True)
+    private(destination, 0o700)
+    receipt = {
+        "work_order": "0058", "status": "REVIEWED_PENDING_CANONICAL_VALIDATION",
+        "source_sha256": final_sha, "plan_sha256": state["plan_sha256"],
+        "snapshot_receipt_sha256": state["snapshot_receipt_sha256"],
+        "scale_approval_sha256": SCALE_APPROVAL_SHA, "accepted_rows": TARGET,
+        "reviewed_originals_sha256": digest_line(originals),
+        "reviewed_decisions_sha256": digest_line(reviews),
+    }
+    receipt_path = destination / "freeze.json"
+    if receipt_path.exists() and dq.load_json(receipt_path) != receipt:
+        raise ValueError("A different review capsule is already frozen")
+    dq.atomic_write_text(destination / "reviewed-originals.local.jsonl", originals.decode("utf-8"))
+    dq.atomic_write_text(destination / "reviewed-decisions.local.jsonl", reviews.decode("utf-8"))
+    dq.atomic_write_json(receipt_path, receipt)
+    print(f"Frozen {TARGET} originals for official validation.")
+
+
+def read_frozen(root, final_sha, freeze_sha):
+    directory = root / "frozen"
+    private(directory, 0o700)
+    receipt_path = directory / "freeze.json"
+    originals_path = directory / "reviewed-originals.local.jsonl"
+    reviews_path = directory / "reviewed-decisions.local.jsonl"
+    for path in (receipt_path, originals_path, reviews_path):
+        private(path, 0o600)
+    if dq.sha256_file(receipt_path) != freeze_sha:
+        raise ValueError("Frozen review receipt digest mismatch")
+    receipt = dq.load_json(receipt_path)
+    originals, reviews = originals_path.read_bytes(), reviews_path.read_bytes()
+    if (receipt["work_order"] != "0058" or receipt["source_sha256"] != final_sha
+            or receipt["scale_approval_sha256"] != SCALE_APPROVAL_SHA or receipt["accepted_rows"] != TARGET
+            or receipt["reviewed_originals_sha256"] != digest_line(originals)
+            or receipt["reviewed_decisions_sha256"] != digest_line(reviews)):
+        raise ValueError("Frozen originals or reviewer decisions failed provenance checks")
+    return originals, reviews
+
+
+def validate(root, scope, final_sha, freeze_sha=None):
+    if freeze_sha:
+        originals, new_reviews = read_frozen(root, final_sha, freeze_sha)
+    else:
+        _, originals, new_reviews = approved_originals(root, final_sha)
+    rows, ledger = read_rows(originals), read_rows(new_reviews)
+    if len(rows) != TARGET or rows.keys() != ledger.keys() or any(
+        ledger[key][0]["outcome"] != "ACCEPT"
+        or ledger[key][0]["original_row_sha256"] != digest_line(line)
+        for key, (_, line) in rows.items()
+    ):
+        raise ValueError("Frozen review coverage or unchanged original hashes differ")
+    _, _, prior, all_reviews, holdout_reviews, _ = verify_prior(root)
     source = root / "prior"
     config = dq.load_json(POLICY)
     with tempfile.TemporaryDirectory(dir=root) as staging:
         staging = Path(staging)
         train = staging / "train.jsonl"
         reviews = staging / "reviews.jsonl"
-        addon = joins(*((json.dumps({**rows[key][0], "partition_role": ROLE},
-                                    ensure_ascii=False, sort_keys=True) + "\n").encode() for key in accepted))
-        new_reviews = joins(*((json.dumps(ledger[key], sort_keys=True) + "\n").encode() for key in accepted))
+        addon = joins(*((json.dumps({**row, "partition_role": ROLE},
+                                    ensure_ascii=False, sort_keys=True) + "\n").encode()
+                         for row, _ in rows.values()))
         train.write_bytes(joins(prior if scope == "joint" else b"", addon))
         reviews.write_bytes(joins(all_reviews if scope == "joint" else holdout_reviews, new_reviews))
         report, issues = dq.validate_corpus(
@@ -633,7 +692,7 @@ def validate(root, scope, final_sha):
                 or any(result != "PASSED" for result in report["checks"].values())):
             raise ValueError("Canonical text validation failed")
         if scope == "new":
-            dq.atomic_write_text(root / "reviewed-originals.local.jsonl", joins(*(rows[key][1] for key in accepted)).decode())
+            dq.atomic_write_text(root / "reviewed-originals.local.jsonl", originals.decode())
             dq.atomic_write_text(root / "reviewed-decisions.local.jsonl", new_reviews.decode())
     print(f"WO0058 {scope}: official TEXT_ACCEPTED")
 
@@ -661,9 +720,12 @@ def main():
     review.add_argument("--reviewer", required=True)
     review.add_argument("--date", required=True)
     sub.add_parser("status")
+    frozen = sub.add_parser("freeze")
+    frozen.add_argument("--final-sha256", required=True)
     final = sub.add_parser("validate")
     final.add_argument("--scope", choices=("new", "joint"), required=True)
     final.add_argument("--final-sha256", required=True)
+    final.add_argument("--freeze-sha256")
     args = parser.parse_args()
     os.umask(0o077)
     root = args.root
@@ -680,8 +742,10 @@ def main():
             record_packet(root, args)
         elif args.stage == "status":
             print(json.dumps(review_status(root), sort_keys=True))
+        elif args.stage == "freeze":
+            freeze(root, args.final_sha256)
         else:
-            validate(root, args.scope, args.final_sha256)
+            validate(root, args.scope, args.final_sha256, args.freeze_sha256)
 
 
 if __name__ == "__main__":
