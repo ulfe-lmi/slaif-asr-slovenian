@@ -110,3 +110,20 @@ python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" validate \
 python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" validate \
   --scope joint --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
 ```
+
+## Execution status and local dependencies
+
+WO0059 pilot publication is blocked by a provider HTTP 502. WO0060 has
+issued no packets and has run no official validator. WO0062 pins the shared
+workflow implementation at `7482789af037252876a7367712b2dcfee858cb6d`.
+
+A clean checkout needs only this branch to run the unit tests. Before
+private integration in a checkout missing the prerequisite objects, fetch
+the reviewed code refs and verify the pins. These commands fetch code only.
+
+```bash
+git fetch origin refs/pull/66/head
+git cat-file -e '9078f8bef2fb83417b423a15b2af21a045a06a00^{commit}'
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES="" \
+  python3.12 -m unittest discover -s tests -p test_wo60_diversity.py
+```
