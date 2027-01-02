@@ -1,0 +1,9 @@
+{
+  "work_order": "0059",
+  "decision": "SKIP_ONE_FAILED_CELL",
+  "call_limit": 48,
+  "parent_runner_revision": "dd3d4d9229958ecf309e33d1544a87c064bde467",
+  "plan_sha256": "c06f4b2377d26514aa4116305299a6b5135948c898b3e16f5464412664ced88f",
+  "failed_status": "http_502",
+  "failed_receipt_sha256": "886bd27a2723aaded9a63687a1e2b4e30fd5088461f520f47b1e46ad24601d93"
+}

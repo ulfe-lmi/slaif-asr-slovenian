@@ -78,6 +78,37 @@ class DiversityTests(unittest.TestCase):
             self.assertEqual(len(sent), 48)
             export.assert_called_once()
 
+    def test_recovery_skips_only_the_bound_http_failure(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            cells = pilot.cells()
+            plan = dict(matrix=cells, max_tokens=12288, reasoning_effort="low", temperature=0.75)
+            growth = SimpleNamespace(persist_receipt=atomic_write_json, digest=lambda _: "test")
+            atomic_write_json(root / "plan.local.json", plan)
+            approval = sha256_file(root / "plan.local.json")
+            folder = root / "calls"
+            folder.mkdir()
+            failed = folder / f"{cells[0]['call_id']}.json"
+            atomic_write_json(failed, {"status": "http_502"})
+            original = failed.read_bytes()
+            sent = []
+
+            def send(body):
+                sent.append(json.loads(body)["seed"])
+                return {"status": "incomplete"}
+
+            with patch.object(pilot, "export", return_value={"status": "DRAFT"}):
+                pilot.run_pilot(root, plan, approval, "fixture", send, None, growth,
+                                recovery_receipt=failed)
+            self.assertEqual(sent, [cell["seed"] for cell in cells[1:]])
+            self.assertEqual(failed.read_bytes(), original)
+            other = folder / f"{cells[1]['call_id']}.json"
+            atomic_write_json(other, {"status": "http_502"})
+            with self.assertRaisesRegex(pilot.Blocked, "previous_call_unresolved"):
+                pilot.run_pilot(root, plan, approval, "fixture", send, None, growth,
+                                recovery_receipt=failed)
+            self.assertEqual(len(sent), 47)
+
     def test_transport_timeout_has_one_attempt(self):
         with patch.object(pilot.request, "build_opener") as factory:
             factory.return_value.open.side_effect = URLError("fixture")

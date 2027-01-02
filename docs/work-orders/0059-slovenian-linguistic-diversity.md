@@ -100,3 +100,22 @@ PYTHONPATH=. python scripts/generate_mistral_diversity.py \
 
 Run the focused serial, plan, and stop-on-error tests before requesting the
 operator's GO. Report the frozen plan hash and skipped or unrun checks.
+
+## Bounded recovery after the first HTTP failure
+
+The first request returned HTTP 502 and stopped the run. The failed
+receipt remains part of the frozen pilot and no lines are attributed to
+that cell. After at least 90 seconds and a check for active generators,
+one same-route models GET returned HTTP 200 and listed the authorized
+model. That result describes model listing availability at that moment.
+
+The recovery amendment binds the original plan, parent runner, first
+failed receipt and status by hash. After separate explicit approval to
+resume, use the historical command with the original plan hash and
+`--recovery docs/work-orders/0059-recovery.json`. The runner skips the
+bound first cell and submits only the remaining unattempted cells,
+up to 47 further requests, serially. A second unresolved receipt blocks
+continuation. No replacement cell or retry is authorized. The final
+draft receipt counts the failed cell and the original 576 requested
+lines as planned capacity, of which at most 564 lines can come from the
+47 remaining calls.
