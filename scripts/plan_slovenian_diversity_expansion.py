@@ -5,7 +5,7 @@ import argparse
 import hashlib
 import json
 
-REVISION = "wo0061-diversity-matrix-v1"
+REVISION = "wo0061-diversity-matrix-v2"
 BLOCKS = 8
 CELLS_PER_DOMAIN_BLOCK = 8
 LINES_PER_CALL = 32
@@ -52,7 +52,7 @@ INTENTS = (
     "adjacent weak clitics", "negated transitive with genitive object",
     "spelled quantities and measures", "conditional with bi", "embedded multi-clause speech",
     "open wh-question", "yes-no or alternative question", "direct or polite request",
-    "spontaneous live observation", "short conversational exchange", "explanatory speech",
+    "spontaneous live observation", "single speaker turn in a conversation", "explanatory speech",
     "extended account", "past-tense anecdote",
 )
 
@@ -70,7 +70,7 @@ def schedule() -> list[dict]:
                 calls.append(dict(call_id=f"wo61-plan-{serial:04}", seed=610000 + serial,
                                   block=block + 1, slice=slot + 1, domain_code=f"D{domain + 1:02}",
                                   domain=label, intent_code=f"P{intent + 1:02}", intent=INTENTS[intent],
-                                  setting=settings[block // 2], planned_lines=LINES_PER_CALL))
+                                  setting=settings[(block // 2 + slot + domain) % len(settings)], planned_lines=LINES_PER_CALL))
     return calls
 
 

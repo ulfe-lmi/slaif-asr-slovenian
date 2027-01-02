@@ -13,12 +13,16 @@ planned lines per cell. The ceiling is 2,048 serial calls and 65,536
 candidate lines. Each block contains eight 32-call slices. In each
 slice, every domain occurs once and every intent occurs twice. Each of
 the 512 domain–intent pairs occurs four times, once in each of the
-domain's four settings. All six WO0059 domains are retained. The other
+domain's four settings. Every domain visits all four settings in its
+first four slices and visits each setting once again before block end. All six WO0059 domains are retained. The other
 26 emphasize concrete coordination, institutional interaction, and
 public-speech settings. P01–P08 preserve the WO0059 phenomena. P09–P16
 cover open questions, yes/no or alternative questions, requests, live
-observations, short exchanges, explanations, extended accounts, and
-past-tense anecdotes. Planned labels describe intent and remain
+observations, single speaker turns in a conversation (P13), explanations,
+extended accounts, and past-tense anecdotes. P13 excludes concatenated
+dialogue and speaker labels. For sensitive contexts, future prompts must
+exclude medical, voting, legal or emergency advice, dates and factual
+claims. Planned labels describe intent and remain
 provisional until verified in actual reviewed text.
 
 The eventual objective is 32,768 net approved distinct rows. If the
@@ -36,8 +40,9 @@ rows. [WO0059 pilot](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/69),
 1. Before any launch, review the actual WO0059/WO0060 pilot findings,
    independent protected-scope checks and reserve disposition. Record any
    revised matrix as a new version with its own digest and budget. Obtain
-   explicit operator approval of the provider, generation protocol and
-   first slice.
+   a separate generation authorization for any work outside existing scope.
+   Review may be delegated under WO0054 / PR #62. Within an authorized
+   scope, these review checkpoints do not require renewed user approval.
 2. Before authorizing the rest of the first block, inspect the first
    balanced 32 calls for actual primary-intent coverage, linguistic quality,
    novel setting coverage, format and repetition. Check review yield and
@@ -62,10 +67,10 @@ python3.12 -m unittest discover -s tests -p test_slovenian_diversity_expansion.p
 
 The canonical SHA-256 of compact key-sorted UTF-8 matrix JSON, before
 the CLI's newline, is
-`19d8e614f27b67725fa2900508a0a9efb8acbe22f95d1560aba421ac144a4827`.
+`c73492437f69571c18061da66d7b1c23427d89c24d8fe65a3ca93206b43aca6b`.
 The matrix planning IDs and seeds are unique and fixed within this
-revision. Four focused CPU tests verify the 2,048-cell budget, 64
-balanced slices, all 512 pairs, deterministic digest and zero execution
+revision. Five focused CPU tests verify the 2,048-cell budget, 64
+balanced slices, all 512 pairs, early setting coverage, deterministic digest and zero execution
 or admission counts. Python compilation, repository hygiene, Git
 whitespace and privacy/artifact scans passed. GPU and service tests are
 outside this order.

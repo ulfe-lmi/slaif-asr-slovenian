@@ -37,9 +37,20 @@ class DiversityExpansionPlanTests(unittest.TestCase):
                 self.assertEqual(len(values), 4)
                 self.assertEqual(set(values), set(settings))
 
+    def test_all_settings_arrive_in_first_four_slices_and_repeat_once(self):
+        for start in range(0, 2048, 256):
+            block = self.calls[start:start + 256]
+            for half in (block[:128], block[128:]):
+                by_domain = defaultdict(list)
+                for cell in half:
+                    by_domain[cell["domain_code"]].append(cell["setting"])
+                self.assertEqual(len(by_domain), 32)
+                for domain, (_, settings) in enumerate(plan.DOMAINS, start=1):
+                    self.assertEqual(Counter(by_domain[f"D{domain:02}"]), Counter(settings))
+
     def test_digest_and_no_execution_or_admission(self):
         data = plan.summary(self.calls)
-        self.assertEqual(data["matrix_sha256"], "19d8e614f27b67725fa2900508a0a9efb8acbe22f95d1560aba421ac144a4827")
+        self.assertEqual(data["matrix_sha256"], "c73492437f69571c18061da66d7b1c23427d89c24d8fe65a3ca93206b43aca6b")
         self.assertEqual(data["remaining_if_reserve_validated"], 31101)
         self.assertEqual(data["generation_calls_authorized"], 0)
         self.assertEqual(data["lines_generated"], 0)
