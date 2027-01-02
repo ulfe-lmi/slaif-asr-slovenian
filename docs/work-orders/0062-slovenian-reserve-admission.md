@@ -122,3 +122,13 @@ Preserve the exact accepted originals and review sidecar privately under
 python3.12 scripts/review_mistral_reserve.py --root "$ADMISSION" preserve \
   --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
 ```
+
+The joint scope returned `TEXT_ACCEPTED` with 38,555 training-side rows
+and 96 independent holdout rows. Both reports match the pinned configuration,
+input partition hashes, review counts and protected index identities. Every
+check passed and neither scope had a fuzzy pair requiring review.
+
+The Python 3.12 full suite ran 532 tests with 523 passing and nine skipped.
+The focused suite passed in an archive-only checkout. Tracked Python
+compilation, repository hygiene, shell syntax and whitespace checks passed.
+Format/lint and type checking are unconfigured. GPU checks are out of scope.

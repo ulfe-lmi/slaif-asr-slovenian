@@ -110,8 +110,23 @@
   "reviews_sha256": "1977a38fa1bb0ff5f0799779814ebbd603ecf8c76f76c65d500ef29923a53858",
   "scopes": {
     "joint": {
+      "checks": {
+        "carrier_detection": "PASSED",
+        "cross_partition": "PASSED",
+        "fingerprints": "PASSED",
+        "fuzzy_similarity": "PASSED",
+        "linguistic_review": "PASSED",
+        "metadata_leakage": "PASSED",
+        "protected_indexes": "PASSED",
+        "record_schema": "PASSED",
+        "retired_hash_checks": "PASSED",
+        "template_family_discovery": "PASSED"
+      },
+      "exact_comparisons": 84382623,
+      "report_sha256": "83389923b346cfccf3bbfce31be8dea1616d45fb47e377b48befa4a44d8697b0",
+      "repository_revision": "3c2283d8bbd9f17c37145c2fd16fe830e3aab4b7",
       "reviews_sha256": "65ac790f62c47003bddda34bffd3eaf1efeee1c0151e34d224647ee31e0b19da",
-      "status": "RUNNING",
+      "status": "TEXT_ACCEPTED",
       "training_rows": 38555,
       "training_sha256": "6ab9c06ff720309b92370c4785be8e34a9ec176920c8f0b73ee2abac7379661c"
     },
@@ -128,6 +143,7 @@
         "retired_hash_checks": "PASSED",
         "template_family_discovery": "PASSED"
       },
+      "exact_comparisons": 145464,
       "report_sha256": "6d8378d0888941b4d3e0fa07a70e1a4cb12924a4e08ff8934d3eac1c2c13e313",
       "repository_revision": "3c2283d8bbd9f17c37145c2fd16fe830e3aab4b7",
       "reviews_sha256": "608195f67f55a72738696d06fa14a40753f27b33372aec3c03b7ff60f779c14b",
@@ -143,5 +159,18 @@
     "screened": 2916,
     "unissued_final_eligible": 2973
   },
-  "source_sha256": "01e0e5f5a468042d412595604f71bef393f30d7b3468ffb00c409b94ba4c781c"
+  "source_sha256": "01e0e5f5a468042d412595604f71bef393f30d7b3468ffb00c409b94ba4c781c",
+  "verification": {
+    "compile_tracked_python": "PASSED",
+    "format_lint": "UNCONFIGURED",
+    "isolated_focused_tests": 2,
+    "local_tests": {
+      "passed": 523,
+      "skipped": 9
+    },
+    "python": "3.12",
+    "repository_hygiene": "PASSED",
+    "shell_syntax": "PASSED",
+    "type_check": "UNCONFIGURED"
+  }
 }
