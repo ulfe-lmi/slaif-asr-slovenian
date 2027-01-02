@@ -1,0 +1,176 @@
+{
+  "accepted": 1667,
+  "configuration_sha256": "1ec084569b4d0129606d1c062e2b45418e6f50829bb1a6e944e57fd9c1a05705",
+  "dispositions_sha256": "39205b415729685fd5a6b481d86eb3db9b5621fc0228b7a5fcd0723c0ac40c8b",
+  "freeze_sha256": "d50bca74313c9d0b10607fb3a74d97ac2c02c18a260a4174611afd917b3c4a3f",
+  "holdout_review_sha256": "f09fe275911134c9ce1bfd76358035d4ead2678cc85960a4335f85ad9681e471",
+  "holdout_rows": 96,
+  "holdout_sha256": "078fab68fe82914fb1dfb0755c3fcc3f1603dae2dc52adf9397c9d5080c08fc5",
+  "novelty": {
+    "accepted_domain_distribution": {
+      "digitalne naprave doma": 39,
+      "dostopnost javnih prostorov": 41,
+      "gledališče in lokalna kultura": 54,
+      "gospodinjski aparati": 36,
+      "gozd in gozdne živali": 33,
+      "javne površine in igrišča": 35,
+      "knjižnica in branje": 75,
+      "kolesarjenje in pešpoti": 31,
+      "kuhanje in shranjevanje hrane": 60,
+      "lokalna zgodovina in dediščina": 65,
+      "manjša hišna popravila": 55,
+      "mestne živali in opraševalci": 27,
+      "mestni avtobus in vlak": 37,
+      "obrt in materiali": 63,
+      "občinska uprava in storitve": 60,
+      "odpadki in ponovna raba": 70,
+      "ogrevanje in varčevanje z energijo": 44,
+      "pohodništvo in varnost na poti": 37,
+      "pomoč sosedom": 38,
+      "popravila v delavnici": 73,
+      "poti po podeželju": 50,
+      "poštne storitve": 52,
+      "preprosta fizika v praksi": 55,
+      "prostovoljstvo in skupnost": 63,
+      "rastline in tla": 70,
+      "reke in voda": 55,
+      "stanovanje in soseska": 49,
+      "tržnica in sezonska živila": 68,
+      "vreme v vsakdanjem življenju": 47,
+      "vrt in sadovnjak": 69,
+      "šolske dejavnosti": 58,
+      "šport in razgibavanje": 58
+    },
+    "accepted_domain_register_cells": 176,
+    "accepted_new_bank_word_types": 4920,
+    "accepted_new_rows": 1667,
+    "accepted_new_token_count": 16227,
+    "accepted_prompt_revision_distribution": {
+      "wo0057-sl-growth-prompt-v2": 1667
+    },
+    "accepted_register_distribution": {
+      "javno obvestilo": 223,
+      "kratka pripoved": 189,
+      "opis in opazovanje": 244,
+      "praktičen nasvet": 174,
+      "prošnja ali navodilo": 315,
+      "stvarna razlaga": 176,
+      "vprašanje": 126,
+      "vsakdanji pogovor": 220
+    },
+    "accepted_rows_with_new_only_type": 782,
+    "combined_word_types": 26609,
+    "new_only_share_of_accepted_bank_types": 0.202236,
+    "new_only_type_token_occurrences": 1089,
+    "new_only_word_types": 995,
+    "normalizer": "sl-asr-normalization-v1",
+    "prior_rows": 36888,
+    "prior_vocabulary_growth_fraction": 0.038846,
+    "prior_word_types": 25614,
+    "shared_word_types": 3925
+  },
+  "originals_sha256": "fdcdf55bb24fb4dc3f3307878703508f3df3602e8262dafbfd25bc881550c049",
+  "plan_sha256": "0ed8eda137f0dda737975cc25076451a5de56842fa65eb0a34f688004f82709a",
+  "prior_sha256": "7543dc60613a89b4dbc2bba2cf3ef4d95753cd00db7b93704888d8565ebb48c6",
+  "protected_indexes": [
+    {
+      "algorithm_version": "training-text-validator-v1",
+      "gate_id": "artur-j-public-gate-v1",
+      "manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+      "metadata_manifest_sha256": "de24e658a574c8d9bc6df4c427ac4d40ebd69f75df688173f816c15c4a0bfbaf",
+      "metadata_reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+      "normalizer": "sl-asr-normalization-v1",
+      "number_masked_hash_count": 251,
+      "reference_manifest_sha256": "227b41f6e02a0d3a924b58eb051694678d7ac6fc9216952634b3c05967ffec4b",
+      "row_count": 256,
+      "surface_hash_count": 251
+    },
+    {
+      "algorithm_version": "training-text-validator-v1",
+      "gate_id": "fleurs-sl-si-test-full-v2",
+      "manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+      "metadata_manifest_sha256": "cf5487e94c281ea5e6e13717346ead82f6caf8b251a76127c9b813a44ccf397c",
+      "metadata_reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+      "normalizer": "sl-asr-normalization-v1",
+      "number_masked_hash_count": 347,
+      "reference_manifest_sha256": "483961a368bb92cd3fcabe1649cde9655402ff2572bb54eceb26223aaa11ce83",
+      "row_count": 834,
+      "surface_hash_count": 347
+    }
+  ],
+  "review": {
+    "accepted": 1667,
+    "deferred": 0,
+    "pending": 0,
+    "rejected": 1249,
+    "reviewed": 2916,
+    "reviewer_identity": "GPT-6.3 Astra high",
+    "reviewer_type": "AI"
+  },
+  "reviews_sha256": "1977a38fa1bb0ff5f0799779814ebbd603ecf8c76f76c65d500ef29923a53858",
+  "scopes": {
+    "joint": {
+      "checks": {
+        "carrier_detection": "PASSED",
+        "cross_partition": "PASSED",
+        "fingerprints": "PASSED",
+        "fuzzy_similarity": "PASSED",
+        "linguistic_review": "PASSED",
+        "metadata_leakage": "PASSED",
+        "protected_indexes": "PASSED",
+        "record_schema": "PASSED",
+        "retired_hash_checks": "PASSED",
+        "template_family_discovery": "PASSED"
+      },
+      "exact_comparisons": 84382623,
+      "report_sha256": "83389923b346cfccf3bbfce31be8dea1616d45fb47e377b48befa4a44d8697b0",
+      "repository_revision": "3c2283d8bbd9f17c37145c2fd16fe830e3aab4b7",
+      "reviews_sha256": "65ac790f62c47003bddda34bffd3eaf1efeee1c0151e34d224647ee31e0b19da",
+      "status": "TEXT_ACCEPTED",
+      "training_rows": 38555,
+      "training_sha256": "6ab9c06ff720309b92370c4785be8e34a9ec176920c8f0b73ee2abac7379661c"
+    },
+    "new": {
+      "checks": {
+        "carrier_detection": "PASSED",
+        "cross_partition": "PASSED",
+        "fingerprints": "PASSED",
+        "fuzzy_similarity": "PASSED",
+        "linguistic_review": "PASSED",
+        "metadata_leakage": "PASSED",
+        "protected_indexes": "PASSED",
+        "record_schema": "PASSED",
+        "retired_hash_checks": "PASSED",
+        "template_family_discovery": "PASSED"
+      },
+      "exact_comparisons": 145464,
+      "report_sha256": "6d8378d0888941b4d3e0fa07a70e1a4cb12924a4e08ff8934d3eac1c2c13e313",
+      "repository_revision": "3c2283d8bbd9f17c37145c2fd16fe830e3aab4b7",
+      "reviews_sha256": "608195f67f55a72738696d06fa14a40753f27b33372aec3c03b7ff60f779c14b",
+      "status": "TEXT_ACCEPTED",
+      "training_rows": 1667,
+      "training_sha256": "b4af30964a3f24da72e1c6e996f8acb93803851cd5d031d22f67157a62fa75bf"
+    }
+  },
+  "screen": {
+    "documented_training_siblings": 2879,
+    "eligible": 2916,
+    "historically_excluded": 57,
+    "screened": 2916,
+    "unissued_final_eligible": 2973
+  },
+  "source_sha256": "01e0e5f5a468042d412595604f71bef393f30d7b3468ffb00c409b94ba4c781c",
+  "verification": {
+    "compile_tracked_python": "PASSED",
+    "format_lint": "UNCONFIGURED",
+    "isolated_focused_tests": 2,
+    "local_tests": {
+      "passed": 523,
+      "skipped": 9
+    },
+    "python": "3.12",
+    "repository_hygiene": "PASSED",
+    "shell_syntax": "PASSED",
+    "type_check": "UNCONFIGURED"
+  }
+}
