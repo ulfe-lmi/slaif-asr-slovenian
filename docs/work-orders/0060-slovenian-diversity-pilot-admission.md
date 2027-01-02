@@ -42,8 +42,8 @@ positional proxies for linguistic phenomena.
 | Listed dual marker | 2.93% | 0.59% |
 | Negator or negative indefinite | 9.25% | 11.69% |
 | Adjacent clitic-compatible tokens, including a weak pronoun or reflexive | 9.51% | 7.18% |
-| Spelled numeral token | 7.20% | 3.81% |
-| Time-unit or clock phrase | 0.54% | 0.00% |
+| Spelled numeral token | 5.87% | 0.73% |
+| Time-unit or clock phrase | 0.53% | 0.00% |
 | bi | 8.40% | 1.61% |
 | ki | 3.61% | 3.32% |
 | Broad conversational repair cue | 0.63% | 0.05% |

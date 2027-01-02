@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from review_mistral_diversity import FROZEN_PINS, JOINT_SHA, pinned_helpers
+from scripts.review_mistral_diversity import FROZEN_PINS, JOINT_SHA, pinned_helpers
 from slaif_asr.real_eval import normalize_sl_asr_text
 
 DUAL = set("sva bova sta midva midve vidva vidve".split())
@@ -14,10 +14,14 @@ NEG = set("ne ni nisem nisi nisva nista nismo niste niso nočem nočeš noče no
 WEAK = set("se si ga jo jih ju mi ti mu ji nam vam jima nama vama me te nas vas".split())
 CLITIC = WEAK | set("sem je sva sta smo ste so bom boš bo bova bosta bomo boste bodo bi naj".split())
 WH = set("kaj kdo kje kam kod kdaj kako zakaj odkod odkodaj kateri katera katero koliko čigav čigava čigavo".split())
+TENS = r"(?:dvajset|trideset|štirideset|petdeset|šestdeset|sedemdeset|osemdeset|devetdeset)"
 NUM = re.compile(
     r"(?:nič|en|ena|eno|enega|eni|ene|dva|dve|dveh|dvem|tri|treh|štiri|štirih|pet|petih|šest|šestih|"
-    r"sedem|sedmih|osem|osmih|devet|devetih|deset|desetih|[a-zčšž]+(?:najst|najstih|dvajset|dvajsetih|deset|"
-    r"desetih|sto)|dvajset|dvajsetih|sto|stotih|tisoč|tisočih|milijon\w*|milijard\w*)"
+    r"sedem|sedmih|osem|osmih|devet|devetih|deset|desetih|"
+    r"(?:ena|dva|tri|štiri|pet|šest|sedem|osem|devet)najst(?:ih)?|"
+    rf"(?:(?:ena|dva|tri|štiri|pet|šest|sedem|osem|devet)in)?{TENS}(?:ih)?|"
+    r"(?:dve|tri|štiri|pet|šest|sedem|osem|devet)?sto|stotih|tisoč|tisočih|"
+    r"milijon(?:a|i|e|ov|ih|om)?|milijard(?:a|e|i|o|ah|am)?)"
 )
 UNIT = re.compile(r"(?:ur(?:a|e|o|i|ah|ama)?|minut\w*|sekund\w*|polnoč\w*|poldn\w*)")
 EXPLICIT = r"pardon|hotel sem reči|hotela sem reči|hočem reči|bolje rečeno|natančneje rečeno|naj se popravim"

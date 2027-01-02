@@ -20,3 +20,13 @@ class DiversityScreenTests(unittest.TestCase):
         self.assertEqual(h.dispositions("accept: 1", {1, 2}), {1: "ACCEPT"})
         with self.assertRaises(ValueError):
             h.dispositions("accept: 1\nlabel: 1", {1, 2})
+
+
+class AuditNumeralTests(unittest.TestCase):
+    def test_numeric_compounds_have_genuine_number_prefixes(self):
+        from scripts.audit_slovenian_diversity import NUM
+
+        for word in ("mesto", "pogosto", "tisto", "testo"):
+            self.assertIsNone(NUM.fullmatch(word), word)
+        for word in ("dve", "petsto", "devetnajstih", "triindvajset", "dvajsetih", "milijonov"):
+            self.assertIsNotNone(NUM.fullmatch(word), word)
