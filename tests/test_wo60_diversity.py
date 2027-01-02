@@ -54,8 +54,17 @@ class SnapshotTests(unittest.TestCase):
             plan = root / "plan.local.json"
             snapshot = root / "pilot-snapshot"
             snapshot.mkdir()
-            matrix = [{"phenomenon": p, "domain_code": d, "call_id": f"{p}-{d}"}
-                      for p in review.PHENOMENA for d in review.DOMAIN]
+            cells = [(p, d) for p in review.PHENOMENA for d in review.DOMAIN]
+            matrix = [{"phenomenon": p, "domain_code": d, "call_id": f"diversity59-{i}"}
+                      for i, (p, d) in enumerate(cells, 1)]
+            calls = root / "calls"
+            calls.mkdir()
+            failed_hashes = []
+            for item in matrix[:2]:
+                path = calls / (item["call_id"] + ".json")
+                path.write_text('{"status":"http_502"}')
+                path.chmod(0o600)
+                failed_hashes.append(digest(path.read_bytes()))
             plan.write_text(json.dumps({"matrix": matrix, "prompt_revision": "example",
                                         "code_revision": review.WO59, "lines_per_call": 12}))
             plan.chmod(0o600)
@@ -83,7 +92,7 @@ class SnapshotTests(unittest.TestCase):
                 return source_sha
 
             try:
-                with patch.object(review, "PLAN_SHA", plan_sha):
+                with patch.multiple(review, PLAN_SHA=plan_sha, WO59_FAILED_RECEIPTS=tuple(failed_hashes)):
                     source_sha = publish(matrix[2]["call_id"])
                     self.assertEqual(len(review.load_pilot(h, snapshot, plan, source_sha, plan_sha)[2]), 46)
                     source_sha = publish(matrix[0]["call_id"])

@@ -4,7 +4,10 @@
 
 WO0059 resumed after the provider recovered. Its first two call receipts
 remain failed and excluded. Screen only the immutable snapshot from the
-remaining 46 planned cells, at most 552 retained originals.
+remaining 46 planned cells, at most 552 retained originals. The committed
+recovery revision `e00632fcadbb41d54f54d251a63fdd1ce9989356` names both failed
+receipt SHA-256 digests. Intake verifies those exact hashes and records the
+recovery revision in the private screen and packet keys.
 
 Use the 38,555 training-side texts validated in
 [WO0062 #68](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/68):
@@ -122,7 +125,7 @@ python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" readiness
 
 Only after explicit approval of the freeze digest, run each canonical scope.
 The new scope receives every approved original and the 96 original holdout
-rows. The joint scope adds the pinned 36,888 rows and their reviews. Both run
+rows. The joint scope adds the pinned 38,555 rows and their reviews. Both run
 the unchanged official validator with both protected index files. Preserve
 membership on failure and report before any amendment.
 

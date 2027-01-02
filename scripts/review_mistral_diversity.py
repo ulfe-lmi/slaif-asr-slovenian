@@ -17,6 +17,11 @@ from slaif_asr import data_quality as dq
 from slaif_asr.config import REPO_ROOT
 
 WO59 = "dd3d4d9229958ecf309e33d1544a87c064bde467"
+WO59_RECOVERY = "e00632fcadbb41d54f54d251a63fdd1ce9989356"
+WO59_FAILED_RECEIPTS = (
+    "886bd27a2723aaded9a63687a1e2b4e30fd5088461f520f47b1e46ad24601d93",
+    "fcc974b52f72cfd8c05130c59beb57e82cdaa6c7227bfcd3c7412030b7eaa73e",
+)
 PLAN_SHA = "c06f4b2377d26514aa4116305299a6b5135948c898b3e16f5464412664ced88f"
 PIN = "9078f8bef2fb83417b423a15b2af21a045a06a00"
 JOINT_SHA = "7543dc60613a89b4dbc2bba2cf3ef4d95753cd00db7b93704888d8565ebb48c6"
@@ -141,6 +146,14 @@ def load_pilot(h, snapshot, plan, source_sha, plan_sha):
         raise ValueError("Expected one planned call per phenomenon and domain")
     rows = h.read_rows(raw)
     skipped = {item["call_id"] for item in matrix[:2]}
+    for item, expected in zip(matrix[:2], WO59_FAILED_RECEIPTS, strict=True):
+        call_id = item["call_id"]
+        if not re.fullmatch(r"diversity59-[0-9]+", call_id):
+            raise ValueError("Invalid skipped call identity")
+        failed = snapshot.parent / "calls" / f"{call_id}.json"
+        h.private(failed, 0o600)
+        if dq.sha256_file(failed) != expected or dq.load_json(failed)["status"] != "http_502":
+            raise ValueError("WO0059 recovery receipt mismatch")
     statuses = summary["call_status"]
     if (statuses.get("http_502") != 2 or set(statuses) - {"complete", "incomplete", "http_502"}
             or sum(statuses.values()) != 48 or summary["requested"] != 576
@@ -301,7 +314,7 @@ def issue(h, root, args):
         dq.atomic_write_json(staging / "screen.local.json", {
             "eligible": ordered, "excluded": excluded, "source_sha256": args.source_sha,
             "plan_sha256": args.plan_sha, "receipt_sha256": receipt_sha, "prior_sha256": BASELINE_SHA,
-            "prior_freeze_sha256": RESERVE_FREEZE,
+            "prior_freeze_sha256": RESERVE_FREEZE, "recovery_revision": WO59_RECOVERY,
         })
         summaries = []
         for offset in range(0, len(ordered), 150):
@@ -322,6 +335,7 @@ def issue(h, root, args):
                 "packet_id": packet, "source_sha256": args.source_sha, "plan_sha256": args.plan_sha,
                 "text_sha256": dq.sha256_file(text), "rows": entries,
                 "prior_sha256": BASELINE_SHA, "prior_freeze_sha256": RESERVE_FREEZE,
+                "recovery_revision": WO59_RECOVERY,
             })
             summaries.append({"packet": packet, "key_prefix": dq.sha256_file(keyfile)[:12], "rows": len(keys)})
         os.rename(staging, root / "pilot")
@@ -363,6 +377,7 @@ def review(h, pilot, args, *, work_order="0060"):
             or packet["source_sha256"] != state["source_sha256"] or packet["plan_sha256"] != state["plan_sha256"]
             or packet["prior_sha256"] != state["prior_sha256"]
             or packet["prior_freeze_sha256"] != state["prior_freeze_sha256"]
+            or packet["recovery_revision"] != state["recovery_revision"]
             or dq.sha256_file(pilot / f"packet-{args.packet}.txt") != packet["text_sha256"]):
         raise ValueError("Packet bindings differ")
     indexed = {entry["index"]: entry for entry in packet["rows"]}
@@ -399,6 +414,7 @@ def freeze(h, pilot):
     review_bytes = b"".join((json.dumps(reviews[key], sort_keys=True) + "\n").encode() for key in accepted)
     receipt = {"source_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"],
                "prior_sha256": state["prior_sha256"], "prior_freeze_sha256": state["prior_freeze_sha256"],
+               "recovery_revision": state["recovery_revision"],
                "accepted": len(accepted),
                "originals_sha256": h.digest_line(h.joins(*(line for _, line in accepted.values()))),
                "reviews_sha256": h.digest_line(review_bytes),
