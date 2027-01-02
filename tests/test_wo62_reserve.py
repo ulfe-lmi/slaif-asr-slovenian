@@ -1,6 +1,7 @@
+from types import SimpleNamespace
 import unittest
 
-from scripts.review_mistral_reserve import family_filter, training_siblings, workflow
+from scripts.review_mistral_reserve import family_filter, training_siblings
 
 
 def row(line, role="synthetic_candidate", **changes):
@@ -26,7 +27,8 @@ class ReserveFamilyTests(unittest.TestCase):
         prior = row(1, "selected_training")
         permitted = training_siblings(rows(candidate), rows(prior), {})
         self.assertEqual(permitted, {candidate["candidate_id"]})
-        h = workflow().pinned_helpers()
+        fields = ("source_id", "source_family_id", "utterance_family_id", "template_family_id")
+        h = SimpleNamespace(family_keys=lambda record: ((field, record[field]) for field in fields))
         keys = family_filter(h, permitted)
         self.assertEqual(set(keys(candidate)), set(h.family_keys(candidate)) - {
             ("source_family_id", candidate["source_family_id"])})

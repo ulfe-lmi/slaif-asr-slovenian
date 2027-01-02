@@ -81,3 +81,44 @@ python3.12 scripts/review_mistral_reserve.py --root "$ADMISSION" validate \
 python3.12 scripts/review_mistral_reserve.py --root "$ADMISSION" validate \
   --scope joint --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
 ```
+
+## Checkout prerequisites
+
+The unit tests run in an isolated checkout of this branch. Private intake
+and validation also require the reviewed WO0058 code and the WO0060 shared
+implementation. Fetch code refs if the local object database lacks either
+pin. The official command uses the `WORKFLOW` commit even if the WO0060
+branch has subsequent documentation or tests.
+
+```bash
+git fetch origin refs/pull/66/head refs/heads/exp/sl-diversity-admission
+git cat-file -e '9078f8bef2fb83417b423a15b2af21a045a06a00^{commit}'
+git cat-file -e '7482789af037252876a7367712b2dcfee858cb6d^{commit}'
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES="" \
+  python3.12 -m unittest discover -s tests -p test_wo62_reserve.py
+```
+
+## Frozen review evidence
+
+All 2,916 originals received individual AI decisions. The delegated
+GPT-6.3 Astra high reviewer accepted 1,667 and rejected 1,249. The private
+accepted originals and review sidecar are byte-bound to the authorized
+freeze. The official runs were launched at
+`3c2283d8bbd9f17c37145c2fd16fe830e3aab4b7` with the shared implementation
+from [#67](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/67).
+The new scope returned `TEXT_ACCEPTED` with 1,667 training-side rows and
+96 independent holdout rows. Joint validation status and exact input/report
+digests are in the [aggregate evidence](../data-reports/0062-slovenian-reserve-text-validation.json).
+
+The accepted reserve covers 32 domains, eight registers and 176 domain–register
+cells. It adds 995 normalized word types relative to the 36,888 prior rows.
+These are surface word types, including inflections. They are descriptive
+coverage measures and do not establish acoustic benefit.
+
+Preserve the exact accepted originals and review sidecar privately under
+`reserve-v2/frozen/` with the same approved freeze SHA-256:
+
+```bash
+python3.12 scripts/review_mistral_reserve.py --root "$ADMISSION" preserve \
+  --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
+```

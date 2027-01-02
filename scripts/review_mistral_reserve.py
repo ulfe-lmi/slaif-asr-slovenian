@@ -157,6 +157,42 @@ def issue(w, h, root, wo58):
                       "reserve_sha256": reserve_sha}))
 
 
+def preserve(w, h, reserve, args, accepted, new_reviews, receipt):
+    prior, holdout, training, reviews, holdout_reviews, indexes = w.prior_bank(h, args.wo58)
+    raw = h.joins(*(line for _, line in accepted.values()))
+    projection = h.project(accepted)
+    evidence = {
+        **receipt, "freeze_sha256": dq.canonical_json_sha256(receipt),
+        "protected_indexes": [index.public_identity() for index in indexes],
+        "holdout_rows": len(holdout),
+        "holdout_sha256": h.PINS["holdout.local.jsonl"],
+        "holdout_review_sha256": h.PINS["holdout-review.local.jsonl"],
+        "configuration_sha256": dq.canonical_json_sha256(dq.load_json(h.POLICY)),
+        "novelty": h.novelty_metrics(accepted, prior),
+        "scopes": {
+            "new": {"training_rows": len(accepted), "training_sha256": h.digest_line(projection),
+                    "reviews_sha256": h.digest_line(h.joins(holdout_reviews, new_reviews))},
+            "joint": {"training_rows": len(prior) + len(accepted),
+                      "training_sha256": h.digest_line(h.joins(training, projection)),
+                      "reviews_sha256": h.digest_line(h.joins(reviews, new_reviews))},
+        },
+    }
+    destination = reserve / "frozen"
+    if destination.exists():
+        if (dq.load_json(destination / "readiness.aggregate.json") != evidence
+                or (destination / "reviewed-originals.local.jsonl").read_bytes() != raw
+                or (destination / "reviewed-decisions.local.jsonl").read_bytes() != new_reviews):
+            raise ValueError("Existing frozen review differs")
+        return
+    with tempfile.TemporaryDirectory(dir=reserve) as temp:
+        staging = Path(temp) / "frozen"
+        staging.mkdir(mode=0o700)
+        dq.atomic_write_text(staging / "reviewed-originals.local.jsonl", raw.decode())
+        dq.atomic_write_text(staging / "reviewed-decisions.local.jsonl", new_reviews.decode())
+        dq.atomic_write_json(staging / "readiness.aggregate.json", evidence)
+        os.rename(staging, destination)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
@@ -172,6 +208,9 @@ def main():
     validation.add_argument("--scope", choices=("new", "joint"), required=True)
     validation.add_argument("--wo58", type=Path, required=True)
     validation.add_argument("--approved-freeze-sha", required=True)
+    preservation = commands.add_parser("preserve")
+    preservation.add_argument("--wo58", type=Path, required=True)
+    preservation.add_argument("--approved-freeze-sha", required=True)
     args = parser.parse_args()
     os.umask(0o077)
     w = workflow()
@@ -181,7 +220,7 @@ def main():
     h.private(root, 0o700)
     reserve = root / "reserve-v2"
     with (root / ".review.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH if args.command in {"readiness", "validate"} else fcntl.LOCK_EX)
+        fcntl.flock(lock, fcntl.LOCK_SH if args.command in {"readiness", "validate", "preserve"} else fcntl.LOCK_EX)
         if args.command == "issue":
             if reserve.exists():
                 raise ValueError("Reserve packets already issued")
@@ -190,10 +229,13 @@ def main():
             w.review(h, reserve, args, work_order="0062")
         else:
             accepted, reviews, receipt = w.freeze(h, reserve)
-            if args.command == "validate":
+            if args.command in {"validate", "preserve"}:
                 if args.approved_freeze_sha != dq.canonical_json_sha256(receipt):
                     raise ValueError("Validation authorization does not match the reviewed freeze")
-                w.validate(h, reserve, args, accepted, reviews, work_order="0062")
+                if args.command == "preserve":
+                    preserve(w, h, reserve, args, accepted, reviews, receipt)
+                else:
+                    w.validate(h, reserve, args, accepted, reviews, work_order="0062")
 
 
 if __name__ == "__main__":
