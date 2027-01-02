@@ -120,6 +120,60 @@ def cell(row):
     return generation["phenomenon"], generation["domain_code"]
 
 
+WO59_AMENDMENT_REV = "7cf5bf4532bc2b957d7663e8c22f6d0c328ea0b0"
+WO59_AMENDMENT_SHA = "08959e8fd71596c4ef821786489080c870b4768cf6da925063dc1c4f0d452883"
+PREFIX_CALLS = 12
+AMENDED_PROMPT = "wo0059-sl-diversity-prompt-v2"
+
+
+def amended_calls(h, root, matrix, summary, plan_sha):
+    path = root / "amendment.local.json"
+    h.private(path, 0o600)
+    raw = path.read_bytes()
+    amend_sha = h.digest_line(raw)
+    amendment = json.loads(raw)
+    revision = amendment["code_revision"]
+    prefix, suffix = matrix[:PREFIX_CALLS], matrix[PREFIX_CALLS:]
+    changed = amendment["matrix"]
+    if (amend_sha != WO59_AMENDMENT_SHA or summary["amendment_sha256"] != amend_sha or summary["excluded_prefix_calls"] != PREFIX_CALLS
+            or summary["requested"] != 576 or summary["amended_requested"] != 432
+            or amendment["original_plan_sha256"] != plan_sha
+            or amendment["excluded_prefix_calls"] != PREFIX_CALLS or amendment["remaining_call_limit"] != 36
+            or amendment["prompt_revision"] != AMENDED_PROMPT or len(changed) != 36
+            or revision != WO59_AMENDMENT_REV
+            or any(
+                new.get("prompt_revision") != AMENDED_PROMPT
+                or {field: value for field, value in new.items() if field not in {"prompt", "prompt_revision"}}
+                != {field: value for field, value in old.items() if field != "prompt"}
+                or not new["prompt"].startswith(old["prompt"] + " ")
+                for old, new in zip(suffix, changed, strict=True))):
+        raise ValueError("WO0059 amendment or call boundary mismatch")
+    receipts, hashes = {}, []
+    for item in matrix:
+        call_id = item["call_id"]
+        if not re.fullmatch(r"diversity59-[0-9]+", call_id):
+            raise ValueError("Invalid call identity")
+        receipt = root / "calls" / f"{call_id}.json"
+        h.private(receipt, 0o600)
+        receipt_raw = receipt.read_bytes()
+        hashes.append(h.digest_line(receipt_raw))
+        receipts[call_id] = json.loads(receipt_raw)
+    if hashes[:2] != list(WO59_FAILED_RECEIPTS):
+        raise ValueError("WO0059 recovery receipt mismatch")
+    excluded = [{"call_id": item["call_id"], "status": receipts[item["call_id"]]["status"], "sha256": sha}
+                for item, sha in zip(prefix, hashes[:PREFIX_CALLS], strict=True)]
+    suffix_receipts = {item["call_id"]: receipts[item["call_id"]] for item in suffix}
+    if (excluded != amendment["prefix_receipts"]
+            or Counter(item["status"] for item in excluded) != {"complete": 8, "incomplete": 2, "http_502": 2}
+            or h.digest_line(json.dumps(hashes).encode()) != summary["ordered_call_receipts_sha256"]
+            or Counter(record["status"] for record in receipts.values()) != summary["call_status"]
+            or any(key != record["call_id"] for key, record in receipts.items())
+            or any(record["status"] not in {"complete", "incomplete"} or record["prompt_revision"] != AMENDED_PROMPT
+                   for record in suffix_receipts.values())):
+        raise ValueError("WO0059 amendment receipt chain mismatch")
+    return {item["call_id"]: item for item in changed}, suffix_receipts, amend_sha, revision
+
+
 def load_pilot(h, snapshot, plan, source_sha, plan_sha):
     h.private(snapshot, 0o500)
     receipt_path = snapshot / "snapshot.json"
@@ -144,25 +198,29 @@ def load_pilot(h, snapshot, plan, source_sha, plan_sha):
             Counter((item["phenomenon"], item["domain_code"]) for item in matrix) !=
             Counter({(p, d): 1 for p in PHENOMENA for d in DOMAIN})):
         raise ValueError("Expected one planned call per phenomenon and domain")
+    permitted, call_receipts, amend_sha, revision = amended_calls(h, snapshot.parent, matrix, summary, plan_sha)
     rows = h.read_rows(raw)
-    skipped = {item["call_id"] for item in matrix[:2]}
-    for item, expected in zip(matrix[:2], WO59_FAILED_RECEIPTS, strict=True):
-        call_id = item["call_id"]
-        if not re.fullmatch(r"diversity59-[0-9]+", call_id):
-            raise ValueError("Invalid skipped call identity")
-        failed = snapshot.parent / "calls" / f"{call_id}.json"
-        h.private(failed, 0o600)
-        if dq.sha256_file(failed) != expected or dq.load_json(failed)["status"] != "http_502":
-            raise ValueError("WO0059 recovery receipt mismatch")
-    statuses = summary["call_status"]
-    if (statuses.get("http_502") != 2 or set(statuses) - {"complete", "incomplete", "http_502"}
-            or sum(statuses.values()) != 48 or summary["requested"] != 576
-            or len(rows) > 552 or summary["retained"] != len(rows)
-            or any(row.get("source_family_id") in skipped for row, _ in rows.values())):
-        raise ValueError("Unexpected pilot membership after the two skipped calls")
-    if any(n > 12 for n in Counter(row.get("source_family_id") for row, _ in rows.values()).values()):
+    if (summary["retained"] != len(rows) or len(rows) > 432
+            or any(row.get("source_family_id") not in permitted for row, _ in rows.values())):
+        raise ValueError("Unexpected pilot membership outside calls 13–48")
+    by_call = Counter(row["source_family_id"] for row, _ in rows.values())
+    if any(n > 12 for n in by_call.values()):
         raise ValueError("Pilot call exceeds 12 lines")
-    return raw, rows, {key: call for key, call in calls.items() if key not in skipped}, planned["prompt_revision"], h.digest_line(receipt)
+    line_maps = {key: dict(record.get("lines", [])) for key, record in call_receipts.items()}
+    for key, (row, _) in rows.items():
+        call_id = row["source_family_id"]
+        generation = row["generation"]
+        call_record = call_receipts[call_id]
+        if (not re.fullmatch(re.escape(call_id) + r"-(?:0[1-9]|[1-9][0-9]+)", key)
+                or row["target_text"] != line_maps[call_id].get(int(key.rsplit("-", 1)[1]))
+                or generation["prompt_revision"] != AMENDED_PROMPT
+                or any(generation[field] != call_record[field] for field in ("request_sha256", "output_sha256"))):
+            raise ValueError("Candidate disagrees with amended generation receipt")
+    binding = {"amendment_sha256": amend_sha, "amendment_revision": revision,
+               "excluded_prefix_calls": PREFIX_CALLS, "receipt_sha256": h.digest_line(receipt),
+               "ordered_call_receipts_sha256": summary["ordered_call_receipts_sha256"],
+               "recovery_revision": WO59_RECOVERY}
+    return raw, rows, permitted, AMENDED_PROMPT, binding
 
 
 def provenance(row, calls, prompt):
@@ -302,7 +360,7 @@ def screen_rows(h, rows, calls, prompt, prior, holdout, indexes, config, *, rese
 
 
 def issue(h, root, args):
-    raw, rows, calls, prompt, receipt_sha = load_pilot(
+    raw, rows, calls, prompt, binding = load_pilot(
         h, args.snapshot, args.plan, args.source_sha, args.plan_sha)
     prior, holdout, _, _, _, indexes = approved_baseline(h, args.wo58, args.wo62)
     kept, excluded = screen_rows(h, rows, calls, prompt, prior, holdout, indexes, dq.load_json(h.POLICY))
@@ -313,8 +371,8 @@ def issue(h, root, args):
         dq.atomic_write_text(staging / "originals.local.jsonl", raw.decode())
         dq.atomic_write_json(staging / "screen.local.json", {
             "eligible": ordered, "excluded": excluded, "source_sha256": args.source_sha,
-            "plan_sha256": args.plan_sha, "receipt_sha256": receipt_sha, "prior_sha256": BASELINE_SHA,
-            "prior_freeze_sha256": RESERVE_FREEZE, "recovery_revision": WO59_RECOVERY,
+            "plan_sha256": args.plan_sha, "prior_sha256": BASELINE_SHA,
+            "prior_freeze_sha256": RESERVE_FREEZE, "handoff": binding,
         })
         summaries = []
         for offset in range(0, len(ordered), 150):
@@ -335,7 +393,7 @@ def issue(h, root, args):
                 "packet_id": packet, "source_sha256": args.source_sha, "plan_sha256": args.plan_sha,
                 "text_sha256": dq.sha256_file(text), "rows": entries,
                 "prior_sha256": BASELINE_SHA, "prior_freeze_sha256": RESERVE_FREEZE,
-                "recovery_revision": WO59_RECOVERY,
+                "handoff": binding,
             })
             summaries.append({"packet": packet, "key_prefix": dq.sha256_file(keyfile)[:12], "rows": len(keys)})
         os.rename(staging, root / "pilot")
@@ -377,7 +435,7 @@ def review(h, pilot, args, *, work_order="0060"):
             or packet["source_sha256"] != state["source_sha256"] or packet["plan_sha256"] != state["plan_sha256"]
             or packet["prior_sha256"] != state["prior_sha256"]
             or packet["prior_freeze_sha256"] != state["prior_freeze_sha256"]
-            or packet["recovery_revision"] != state["recovery_revision"]
+            or packet["handoff"] != state["handoff"]
             or dq.sha256_file(pilot / f"packet-{args.packet}.txt") != packet["text_sha256"]):
         raise ValueError("Packet bindings differ")
     indexed = {entry["index"]: entry for entry in packet["rows"]}
@@ -414,7 +472,7 @@ def freeze(h, pilot):
     review_bytes = b"".join((json.dumps(reviews[key], sort_keys=True) + "\n").encode() for key in accepted)
     receipt = {"source_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"],
                "prior_sha256": state["prior_sha256"], "prior_freeze_sha256": state["prior_freeze_sha256"],
-               "recovery_revision": state["recovery_revision"],
+               "handoff": state["handoff"],
                "accepted": len(accepted),
                "originals_sha256": h.digest_line(h.joins(*(line for _, line in accepted.values()))),
                "reviews_sha256": h.digest_line(review_bytes),

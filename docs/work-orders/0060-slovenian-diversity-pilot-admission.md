@@ -2,12 +2,18 @@
 
 ## Amended baseline and recovery
 
-WO0059 resumed after the provider recovered. Its first two call receipts
-remain failed and excluded. Screen only the immutable snapshot from the
-remaining 46 planned cells, at most 552 retained originals. The committed
-recovery revision `e00632fcadbb41d54f54d251a63fdd1ce9989356` names both failed
-receipt SHA-256 digests. Intake verifies those exact hashes and records the
-recovery revision in the private screen and packet keys.
+WO0059 stopped after the first 12 outcomes became terminal: eight
+complete, two incomplete and two HTTP 502. These calls are permanently
+excluded from admission. The amended pilot is limited to calls 13–48,
+with at most 432 originals. The committed amendment runner is
+`7cf5bf4532bc2b957d7663e8c22f6d0c328ea0b0`; the frozen amendment SHA-256 is
+`08959e8fd71596c4ef821786489080c870b4768cf6da925063dc1c4f0d452883`.
+The original plan digest and recovery revision
+`e00632fcadbb41d54f54d251a63fdd1ce9989356` remain pinned. Intake verifies
+the read-only published snapshot, the amendment and all 48 ordered
+receipt hashes. It checks every handed-off candidate against its amended
+call receipt and binds the amendment in private packet keys. The first
+12 receipt files are used only for provenance.
 
 Use the 38,555 training-side texts validated in
 [WO0062 #68](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/68):
@@ -138,8 +144,9 @@ python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" validate \
 
 ## Execution status and local dependencies
 
-WO0059 publication was blocked by a provider HTTP 502 before recovery.
-Official validation requires separate authorization after review. WO0062 pins the shared
+The original WO0059 pilot stopped at call 12. The amended plan is frozen
+and awaits generation and final snapshot publication. Official validation
+requires separate authorization after review. WO0062 pins the shared
 workflow implementation at `7482789af037252876a7367712b2dcfee858cb6d`.
 
 A clean checkout needs only this branch to run the unit tests. Before
