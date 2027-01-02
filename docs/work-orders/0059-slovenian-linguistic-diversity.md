@@ -119,3 +119,21 @@ continuation. No replacement cell or retry is authorized. The final
 draft receipt counts the failed cell and the original 576 requested
 lines as planned capacity, of which at most 564 lines can come from the
 47 remaining calls.
+
+## Continuation after the second HTTP failure
+
+The approved recovery made one request, which also returned HTTP 502
+and stopped the runner. Both failed receipts remain unchanged. The earlier
+one-receipt amendment is historical and cannot authorize continuation.
+The committed `0059-recovery-two.json` binds both failed receipts in
+original plan order and the original plan SHA-256. It preserves the
+48-cell cap and leaves up to 46 unattempted cells, for at most 552
+remaining lines. A new unresolved receipt stops the run and blocks
+further continuation. No cell is replaced or retried.
+
+This amendment provides a local continuation path and does not authorize
+a generation launch. Following fresh operator approval, use the historical
+command with the original plan hash and
+`--recovery docs/work-orders/0059-recovery-two.json`. Use the same
+credential-local route and an exclusive lock covering the full serial run.
+The pilot snapshot remains unavailable until the bounded pilot is complete.

@@ -78,7 +78,7 @@ class DiversityTests(unittest.TestCase):
             self.assertEqual(len(sent), 48)
             export.assert_called_once()
 
-    def test_recovery_skips_only_the_bound_http_failure(self):
+    def test_recovery_skips_only_two_bound_http_failures(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             cells = pilot.cells()
@@ -90,7 +90,10 @@ class DiversityTests(unittest.TestCase):
             folder.mkdir()
             failed = folder / f"{cells[0]['call_id']}.json"
             atomic_write_json(failed, {"status": "http_502"})
-            original = failed.read_bytes()
+            second = folder / f"{cells[1]['call_id']}.json"
+            atomic_write_json(second, {"status": "http_502"})
+            bound = frozenset({failed, second})
+            original = {path: path.read_bytes() for path in bound}
             sent = []
 
             def send(body):
@@ -99,15 +102,42 @@ class DiversityTests(unittest.TestCase):
 
             with patch.object(pilot, "export", return_value={"status": "DRAFT"}):
                 pilot.run_pilot(root, plan, approval, "fixture", send, None, growth,
-                                recovery_receipt=failed)
-            self.assertEqual(sent, [cell["seed"] for cell in cells[1:]])
-            self.assertEqual(failed.read_bytes(), original)
-            other = folder / f"{cells[1]['call_id']}.json"
+                                recovery_receipts=bound)
+            self.assertEqual(sent, [cell["seed"] for cell in cells[2:]])
+            self.assertEqual({path: path.read_bytes() for path in bound}, original)
+            other = folder / f"{cells[2]['call_id']}.json"
             atomic_write_json(other, {"status": "http_502"})
             with self.assertRaisesRegex(pilot.Blocked, "previous_call_unresolved"):
                 pilot.run_pilot(root, plan, approval, "fixture", send, None, growth,
-                                recovery_receipt=failed)
-            self.assertEqual(len(sent), 47)
+                                recovery_receipts=bound)
+            self.assertEqual(len(sent), 46)
+
+    def test_recovery_rejects_changed_receipt_and_historical_approval(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            folder = root / "calls"
+            folder.mkdir()
+            plan = {"code_revision": "fixture", "matrix": pilot.cells()}
+            atomic_write_json(root / "plan.local.json", plan)
+            receipts = [folder / f"{cell['call_id']}.json" for cell in plan["matrix"][:2]]
+            for number, path in enumerate(receipts):
+                atomic_write_json(path, {"status": "http_502", "fixture": number})
+            approval = root / "approval.json"
+            record = dict(work_order="0059", decision="SKIP_TWO_FAILED_CELLS", call_limit=48,
+                          remaining_call_limit=46, parent_runner_revision="fixture",
+                          plan_sha256=sha256_file(root / "plan.local.json"), failed_status="http_502",
+                          failed_receipt_sha256=[sha256_file(path) for path in receipts])
+            with patch.object(pilot, "REPO_ROOT", root), patch.object(
+                    pilot.subprocess, "check_output", side_effect=lambda *a, **k: approval.read_bytes(),
+            ), patch.object(pilot.subprocess, "run", return_value=SimpleNamespace(returncode=0)):
+                atomic_write_json(approval, {**record, "decision": "SKIP_ONE_FAILED_CELL"})
+                with self.assertRaisesRegex(pilot.Blocked, "recovery_binding_mismatch"):
+                    pilot.verify_recovery(root, approval, plan)
+                atomic_write_json(approval, record)
+                self.assertEqual(pilot.verify_recovery(root, approval, plan), frozenset(receipts))
+                atomic_write_json(receipts[1], {"status": "http_502", "fixture": "changed"})
+                with self.assertRaisesRegex(pilot.Blocked, "recovery_binding_mismatch"):
+                    pilot.verify_recovery(root, approval, plan)
 
     def test_transport_timeout_has_one_attempt(self):
         with patch.object(pilot.request, "build_opener") as factory:

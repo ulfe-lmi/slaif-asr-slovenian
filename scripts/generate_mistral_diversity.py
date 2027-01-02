@@ -125,22 +125,21 @@ def verify_recovery(root, path, plan):
     if committed != path.read_bytes():
         raise Blocked("recovery_must_be_committed")
     recovery = json.loads(committed)
-    first = plan["matrix"][0]["call_id"]
-    receipt = root / "calls" / f"{first}.json"
-    expected = dict(work_order="0059", decision="SKIP_ONE_FAILED_CELL", call_limit=48,
-                    parent_runner_revision=plan["code_revision"],
+    receipts = [root / "calls" / f"{cell['call_id']}.json" for cell in plan["matrix"][:2]]
+    expected = dict(work_order="0059", decision="SKIP_TWO_FAILED_CELLS", call_limit=48,
+                    remaining_call_limit=46, parent_runner_revision=plan["code_revision"],
                     plan_sha256=sha256_file(root / "plan.local.json"),
-                    failed_status="http_502", failed_receipt_sha256=sha256_file(receipt))
-    if recovery != expected or load_json(receipt)["status"] != "http_502":
+                    failed_status="http_502", failed_receipt_sha256=[sha256_file(path) for path in receipts])
+    if recovery != expected or any(load_json(path)["status"] != "http_502" for path in receipts):
         raise Blocked("recovery_binding_mismatch")
     ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", plan["code_revision"], "HEAD"],
                               cwd=REPO_ROOT, capture_output=True)
     if ancestor.returncode:
         raise Blocked("recovery_parent_not_ancestor")
-    return receipt
+    return frozenset(receipts)
 
 
-def run_pilot(root, plan, approval, model, send, prior, growth, *, recovery_receipt=None):
+def run_pilot(root, plan, approval, model, send, prior, growth, *, recovery_receipts=frozenset()):
     if approval != sha256_file(root / "plan.local.json"):
         raise Blocked("pilot_approval_hash_mismatch")
     frozen = root / "pilot-snapshot"
@@ -155,7 +154,7 @@ def run_pilot(root, plan, approval, model, send, prior, growth, *, recovery_rece
         raise Blocked("unexpected_call_receipt")
     receipts = {path: load_json(path) for _, path in spec if path.exists()}
     if any(record["status"] not in {"complete", "incomplete"}
-           and (path != recovery_receipt or record["status"] != "http_502")
+           and (path not in recovery_receipts or record["status"] != "http_502")
            for path, record in receipts.items()):
         raise Blocked("previous_call_unresolved")
     for cell, path in spec:
@@ -257,11 +256,11 @@ def main():
             raise Blocked("uncommitted_runner")
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
         growth = pinned_growth(args.growth_repo)
-        recovery_receipt = None
+        recovery_receipts = frozenset()
         if args.recovery:
             original = load_json(root / "plan.local.json")
             plan = prepare(root, growth, original["code_revision"])
-            recovery_receipt = verify_recovery(root, args.recovery, plan)
+            recovery_receipts = verify_recovery(root, args.recovery, plan)
         else:
             plan = prepare(root, growth, revision)
         digest = sha256_file(root / "plan.local.json")
@@ -277,7 +276,7 @@ def main():
             raise Blocked("missing_private_profile")
         prior = growth.prior_generator(args.draft_repo)
         send = serial_transport(base, key, prior.NoRedirect)
-        print(json.dumps(run_pilot(root, plan, digest, model, send, prior, growth, recovery_receipt=recovery_receipt), sort_keys=True), flush=True)
+        print(json.dumps(run_pilot(root, plan, digest, model, send, prior, growth, recovery_receipts=recovery_receipts), sort_keys=True), flush=True)
 
 
 if __name__ == "__main__":
