@@ -27,3 +27,67 @@ class AuditNumeralTests(unittest.TestCase):
             self.assertIsNone(NUM.fullmatch(word), word)
         for word in ("dve", "petsto", "devetnajstih", "triindvajset", "dvajsetih", "milijonov"):
             self.assertIsNotNone(NUM.fullmatch(word), word)
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_recovery_snapshot_requires_published_modes_and_skipped_calls(self):
+        import hashlib
+        import json
+        import os
+        from pathlib import Path
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts import review_mistral_diversity as review
+
+        def digest(raw):
+            return hashlib.sha256(raw).hexdigest()
+
+        def checked_mode(path, mode):
+            if path.stat().st_mode & 0o777 != mode:
+                raise ValueError("Unexpected mode")
+
+        h = SimpleNamespace(private=checked_mode, digest_line=digest, read_rows=lambda raw: json.loads(raw))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            plan = root / "plan.local.json"
+            snapshot = root / "pilot-snapshot"
+            snapshot.mkdir()
+            matrix = [{"phenomenon": p, "domain_code": d, "call_id": f"{p}-{d}"}
+                      for p in review.PHENOMENA for d in review.DOMAIN]
+            plan.write_text(json.dumps({"matrix": matrix, "prompt_revision": "example",
+                                        "code_revision": review.WO59, "lines_per_call": 12}))
+            plan.chmod(0o600)
+            plan_sha = digest(plan.read_bytes())
+
+            def publish(family):
+                snapshot.chmod(0o700)
+                raw = (json.dumps({"example": [{"source_family_id": family}, None]}) + "\n").encode()
+                source_sha = digest(raw)
+                summary = json.dumps({"manifest_sha256": source_sha, "retained": 1, "requested": 576,
+                                      "call_status": {"complete": 46, "http_502": 2}}).encode()
+                for name, content in (
+                    ("candidates.local.jsonl", raw), ("generation.aggregate.json", summary),
+                    ("snapshot.json", json.dumps({
+                        "plan_sha256": plan_sha, "candidates.local.jsonl": source_sha,
+                        "generation.aggregate.json": digest(summary),
+                    }).encode()),
+                ):
+                    path = snapshot / name
+                    if path.exists():
+                        path.chmod(0o600)
+                    path.write_bytes(content)
+                    path.chmod(0o400)
+                snapshot.chmod(0o500)
+                return source_sha
+
+            try:
+                with patch.object(review, "PLAN_SHA", plan_sha):
+                    source_sha = publish(matrix[2]["call_id"])
+                    self.assertEqual(len(review.load_pilot(h, snapshot, plan, source_sha, plan_sha)[2]), 46)
+                    source_sha = publish(matrix[0]["call_id"])
+                    with self.assertRaisesRegex(ValueError, "skipped"):
+                        review.load_pilot(h, snapshot, plan, source_sha, plan_sha)
+            finally:
+                os.chmod(snapshot, 0o700)

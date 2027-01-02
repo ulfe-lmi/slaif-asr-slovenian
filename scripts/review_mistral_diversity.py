@@ -20,6 +20,15 @@ WO59 = "dd3d4d9229958ecf309e33d1544a87c064bde467"
 PLAN_SHA = "c06f4b2377d26514aa4116305299a6b5135948c898b3e16f5464412664ced88f"
 PIN = "9078f8bef2fb83417b423a15b2af21a045a06a00"
 JOINT_SHA = "7543dc60613a89b4dbc2bba2cf3ef4d95753cd00db7b93704888d8565ebb48c6"
+RESERVE_FREEZE = "d50bca74313c9d0b10607fb3a74d97ac2c02c18a260a4174611afd917b3c4a3f"
+BASELINE_SHA = "6ab9c06ff720309b92370c4785be8e34a9ec176920c8f0b73ee2abac7379661c"
+BASELINE_REVIEW_SHA = "65ac790f62c47003bddda34bffd3eaf1efeee1c0151e34d224647ee31e0b19da"
+RESERVE_REPORT_SHA = "83389923b346cfccf3bbfce31be8dea1616d45fb47e377b48befa4a44d8697b0"
+RESERVE_RECEIPT_SHA = "6d305851badf5ea56584b0e86edabfa6b4d4fcbef5d69741c4f96f362c4f731a"
+RESERVE_PINS = {
+    "reviewed-originals.local.jsonl": "fdcdf55bb24fb4dc3f3307878703508f3df3602e8262dafbfd25bc881550c049",
+    "reviewed-decisions.local.jsonl": "1977a38fa1bb0ff5f0799779814ebbd603ecf8c76f76c65d500ef29923a53858",
+}
 FROZEN_PINS = {
     "reviewed-originals.local.jsonl": "acd95ad7af1d181aee6f324b0acaf1461b80a3f4702a594cf4a16c93fb6da8a6",
     "reviewed-decisions.local.jsonl": "e4168782e8810428fc1ad802b41c1fa9501705882ca3dfeb35b962b765621fbe",
@@ -64,18 +73,56 @@ def prior_bank(h, wo58):
     return prior | addon, holdout, training, h.joins(reviews, review), holdout_reviews, indexes
 
 
+def approved_baseline(h, wo58, reserve):
+    prior, holdout, training, reviews, holdout_reviews, indexes = prior_bank(h, wo58)
+    h.private(reserve, 0o700)
+    h.private(reserve / "frozen", 0o700)
+
+    def checked(path, expected):
+        h.private(path, 0o600)
+        raw = path.read_bytes()
+        if h.digest_line(raw) != expected:
+            raise ValueError(f"WO0062 artifact mismatch: {path.name}")
+        return raw
+
+    receipt = json.loads(checked(reserve / "frozen/readiness.aggregate.json", RESERVE_RECEIPT_SHA))
+    report = json.loads(checked(reserve / "joint-validation.json", RESERVE_REPORT_SHA))
+    originals, sidecar = (checked(reserve / "frozen" / name, sha) for name, sha in RESERVE_PINS.items())
+    added, decisions = h.read_rows(originals), h.read_rows(sidecar)
+    training = h.joins(training, h.project(added))
+    reviews = h.joins(reviews, sidecar)
+    if (len(added) != 1667 or len(prior) != 36888 or len(holdout) != 96
+            or added.keys() & (prior.keys() | holdout.keys()) or added.keys() != decisions.keys()
+            or any(decisions[key][0]["outcome"] != "ACCEPT" or decisions[key][0]["reviewer_type"] != "AI"
+                   or decisions[key][0]["original_row_sha256"] != h.digest_line(line)
+                   for key, (_, line) in added.items())
+            or receipt["freeze_sha256"] != RESERVE_FREEZE or receipt["prior_sha256"] != JOINT_SHA
+            or h.digest_line(training) != BASELINE_SHA or h.digest_line(reviews) != BASELINE_REVIEW_SHA
+            or report["final_text_status"] != "TEXT_ACCEPTED"
+            or report["row_counts"] != {h.ROLE: 38555, "synthetic_holdout": 96}
+            or report["input_partition_byte_hashes"] != {
+                h.ROLE: BASELINE_SHA, "synthetic_holdout": h.PINS["holdout.local.jsonl"]}
+            or report["linguistic_review"]["outcome_counts"] != {"ACCEPT": 38651}
+            or report["configuration_sha256"] != dq.canonical_json_sha256(dq.load_json(h.POLICY))
+            or report["protected_indexes"] != [index.public_identity() for index in indexes]
+            or any(value != "PASSED" for value in report["checks"].values())):
+        raise ValueError("WO0062 approved baseline or review reconciliation mismatch")
+    return prior | added, holdout, training, reviews, holdout_reviews, indexes
+
+
 def cell(row):
     generation = row["generation"]
     return generation["phenomenon"], generation["domain_code"]
 
 
 def load_pilot(h, snapshot, plan, source_sha, plan_sha):
-    h.private(snapshot, 0o700)
+    h.private(snapshot, 0o500)
     receipt_path = snapshot / "snapshot.json"
     aggregate_path = snapshot / "generation.aggregate.json"
     candidate_path = snapshot / "candidates.local.jsonl"
-    for path in (receipt_path, aggregate_path, candidate_path, plan):
-        h.private(path, 0o600)
+    for path in (receipt_path, aggregate_path, candidate_path):
+        h.private(path, 0o400)
+    h.private(plan, 0o600)
     receipt, agg, raw, plan_raw = (path.read_bytes() for path in
                                    (receipt_path, aggregate_path, candidate_path, plan))
     metadata, summary, planned = map(json.loads, (receipt, agg, plan_raw))
@@ -93,9 +140,16 @@ def load_pilot(h, snapshot, plan, source_sha, plan_sha):
             Counter({(p, d): 1 for p in PHENOMENA for d in DOMAIN})):
         raise ValueError("Expected one planned call per phenomenon and domain")
     rows = h.read_rows(raw)
+    skipped = {item["call_id"] for item in matrix[:2]}
+    statuses = summary["call_status"]
+    if (statuses.get("http_502") != 2 or set(statuses) - {"complete", "incomplete", "http_502"}
+            or sum(statuses.values()) != 48 or summary["requested"] != 576
+            or len(rows) > 552 or summary["retained"] != len(rows)
+            or any(row.get("source_family_id") in skipped for row, _ in rows.values())):
+        raise ValueError("Unexpected pilot membership after the two skipped calls")
     if any(n > 12 for n in Counter(row.get("source_family_id") for row, _ in rows.values()).values()):
         raise ValueError("Pilot call exceeds 12 lines")
-    return raw, rows, calls, planned["prompt_revision"], h.digest_line(receipt)
+    return raw, rows, {key: call for key, call in calls.items() if key not in skipped}, planned["prompt_revision"], h.digest_line(receipt)
 
 
 def provenance(row, calls, prompt):
@@ -104,7 +158,7 @@ def provenance(row, calls, prompt):
     if call is None:
         return False
     return (row.get("partition_role") == "synthetic_candidate"
-            and re.fullmatch(re.escape(call["call_id"]) + r"-(?:0[1-9]|1[0-2])", row["candidate_id"])
+            and re.fullmatch(re.escape(call["call_id"]) + r"-(?:0[1-9]|[1-9][0-9]+)", row["candidate_id"])
             and row.get("source_id") == row["candidate_id"]
             and row.get("utterance_family_id") == row["candidate_id"]
             and row.get("domain") == call["domain"]
@@ -237,7 +291,7 @@ def screen_rows(h, rows, calls, prompt, prior, holdout, indexes, config, *, rese
 def issue(h, root, args):
     raw, rows, calls, prompt, receipt_sha = load_pilot(
         h, args.snapshot, args.plan, args.source_sha, args.plan_sha)
-    prior, holdout, _, _, _, indexes = prior_bank(h, args.wo58)
+    prior, holdout, _, _, _, indexes = approved_baseline(h, args.wo58, args.wo62)
     kept, excluded = screen_rows(h, rows, calls, prompt, prior, holdout, indexes, dq.load_json(h.POLICY))
     ordered = sorted(kept, key=lambda key: cell(rows[key][0]))
     with tempfile.TemporaryDirectory(dir=root) as temp:
@@ -246,7 +300,8 @@ def issue(h, root, args):
         dq.atomic_write_text(staging / "originals.local.jsonl", raw.decode())
         dq.atomic_write_json(staging / "screen.local.json", {
             "eligible": ordered, "excluded": excluded, "source_sha256": args.source_sha,
-            "plan_sha256": args.plan_sha, "receipt_sha256": receipt_sha, "prior_sha256": JOINT_SHA,
+            "plan_sha256": args.plan_sha, "receipt_sha256": receipt_sha, "prior_sha256": BASELINE_SHA,
+            "prior_freeze_sha256": RESERVE_FREEZE,
         })
         summaries = []
         for offset in range(0, len(ordered), 150):
@@ -266,6 +321,7 @@ def issue(h, root, args):
             dq.atomic_write_json(keyfile, {
                 "packet_id": packet, "source_sha256": args.source_sha, "plan_sha256": args.plan_sha,
                 "text_sha256": dq.sha256_file(text), "rows": entries,
+                "prior_sha256": BASELINE_SHA, "prior_freeze_sha256": RESERVE_FREEZE,
             })
             summaries.append({"packet": packet, "key_prefix": dq.sha256_file(keyfile)[:12], "rows": len(keys)})
         os.rename(staging, root / "pilot")
@@ -305,6 +361,8 @@ def review(h, pilot, args, *, work_order="0060"):
     packet = dq.load_json(keyfile)
     if ([keyfile] != [p for p in pilot.glob("packet-*.key.local.json") if dq.sha256_file(p).startswith(args.key_sha)]
             or packet["source_sha256"] != state["source_sha256"] or packet["plan_sha256"] != state["plan_sha256"]
+            or packet["prior_sha256"] != state["prior_sha256"]
+            or packet["prior_freeze_sha256"] != state["prior_freeze_sha256"]
             or dq.sha256_file(pilot / f"packet-{args.packet}.txt") != packet["text_sha256"]):
         raise ValueError("Packet bindings differ")
     indexed = {entry["index"]: entry for entry in packet["rows"]}
@@ -340,7 +398,8 @@ def freeze(h, pilot):
     accepted = {key: rows[key] for key in rows if reviews.get(key, {}).get("outcome") == "ACCEPT"}
     review_bytes = b"".join((json.dumps(reviews[key], sort_keys=True) + "\n").encode() for key in accepted)
     receipt = {"source_sha256": state["source_sha256"], "plan_sha256": state["plan_sha256"],
-               "prior_sha256": JOINT_SHA, "accepted": len(accepted),
+               "prior_sha256": state["prior_sha256"], "prior_freeze_sha256": state["prior_freeze_sha256"],
+               "accepted": len(accepted),
                "originals_sha256": h.digest_line(h.joins(*(line for _, line in accepted.values()))),
                "reviews_sha256": h.digest_line(review_bytes),
                "dispositions_sha256": dq.canonical_json_sha256(reviews)}
@@ -349,7 +408,7 @@ def freeze(h, pilot):
 
 
 def validate(h, pilot, args, accepted, new_reviews, *, work_order="0060"):
-    prior, holdout, text, reviews, holdout_reviews, _ = prior_bank(h, args.wo58)
+    prior, holdout, text, reviews, holdout_reviews, _ = approved_baseline(h, args.wo58, args.wo62)
     if not accepted or accepted.keys() & (prior.keys() | holdout.keys()):
         raise ValueError("Empty or overlapping pilot")
     joint = args.scope == "joint"
@@ -383,7 +442,7 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     commands = parser.add_subparsers(dest="command", required=True)
     intake = commands.add_parser("issue")
-    for name in ("snapshot", "plan", "wo58"):
+    for name in ("snapshot", "plan", "wo58", "wo62"):
         intake.add_argument(f"--{name}", type=Path, required=True)
     for name in ("source-sha", "plan-sha"):
         intake.add_argument(f"--{name}", required=True)
@@ -396,6 +455,7 @@ def main():
     validation = commands.add_parser("validate")
     validation.add_argument("--scope", choices=("new", "joint"), required=True)
     validation.add_argument("--wo58", type=Path, required=True)
+    validation.add_argument("--wo62", type=Path, required=True)
     validation.add_argument("--approved-freeze-sha", required=True)
     args = parser.parse_args()
     os.umask(0o077)
@@ -415,6 +475,8 @@ def main():
             if args.command == "validate":
                 if args.approved_freeze_sha != dq.canonical_json_sha256(receipt):
                     raise ValueError("Validation authorization does not match the reviewed freeze")
+                if receipt["prior_sha256"] != BASELINE_SHA or receipt["prior_freeze_sha256"] != RESERVE_FREEZE:
+                    raise ValueError("Review does not bind the amended baseline")
                 validate(h, pilot, args, accepted, reviews)
 
 

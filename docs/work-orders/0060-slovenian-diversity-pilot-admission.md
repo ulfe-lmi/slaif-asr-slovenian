@@ -1,5 +1,27 @@
 # WO0060 — Slovenian linguistic diversity pilot admission
 
+## Amended baseline and recovery
+
+WO0059 resumed after the provider recovered. Its first two call receipts
+remain failed and excluded. Screen only the immutable snapshot from the
+remaining 46 planned cells, at most 552 retained originals.
+
+Use the 38,555 training-side texts validated in
+[WO0062 #68](https://github.com/ulfe-lmi/slaif-asr-slovenian/pull/68):
+the 36,888 WO0058 texts and all 1,667 unchanged WO0062 accepted originals.
+Require the approved WO0062 freeze
+`d50bca74313c9d0b10607fb3a74d97ac2c02c18a260a4174611afd917b3c4a3f`,
+training projection
+`6ab9c06ff720309b92370c4785be8e34a9ec176920c8f0b73ee2abac7379661c`,
+and combined review input
+`65ac790f62c47003bddda34bffd3eaf1efeee1c0151e34d224647ee31e0b19da`.
+Verify the original 96-row holdout and its human reviews, both pinned
+protected indexes, the WO0062 frozen originals and AI review sidecar, and
+the successful official joint report. The initial 36,888-row gap audit
+remains historical and unchanged. WO0062 continues to pin the earlier
+shared workflow at `7482789af037252876a7367712b2dcfee858cb6d`.
+
+
 This CPU-only pilot reviews the output of the 48 planned WO0059 calls, one
 per phenomenon–domain cell and up to 12 drafts each. The goal is at least 256
 approvals if the output supports that many. Every screened survivor receives
@@ -91,7 +113,7 @@ mkdir -m 700 -p "$ADMISSION"
 python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" issue \
   --snapshot "$RUN/pilot-snapshot" --plan "$RUN/plan.local.json" \
   --plan-sha c06f4b2377d26514aa4116305299a6b5135948c898b3e16f5464412664ced88f \
-  --source-sha "$PUBLISHED_CANDIDATE_SHA256" --wo58 "$WO58_ADMISSION"
+  --source-sha "$PUBLISHED_CANDIDATE_SHA256" --wo58 "$WO58_ADMISSION" --wo62 "$WO62_RESERVE_V2"
 python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" record \
   --packet "$PACKET_ID" --key-sha "$PACKET_KEY_PREFIX" --decisions "$PRIVATE_DECISIONS" \
   --reviewer-type AI --reviewer "$REVIEWER" --date "$REVIEW_DATE"
@@ -106,15 +128,15 @@ membership on failure and report before any amendment.
 
 ```bash
 python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" validate \
-  --scope new --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
+  --scope new --wo58 "$WO58_ADMISSION" --wo62 "$WO62_RESERVE_V2" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
 python3.12 scripts/review_mistral_diversity.py --root "$ADMISSION" validate \
-  --scope joint --wo58 "$WO58_ADMISSION" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
+  --scope joint --wo58 "$WO58_ADMISSION" --wo62 "$WO62_RESERVE_V2" --approved-freeze-sha "$APPROVED_FREEZE_SHA"
 ```
 
 ## Execution status and local dependencies
 
-WO0059 pilot publication is blocked by a provider HTTP 502. WO0060 has
-issued no packets and has run no official validator. WO0062 pins the shared
+WO0059 publication was blocked by a provider HTTP 502 before recovery.
+Official validation requires separate authorization after review. WO0062 pins the shared
 workflow implementation at `7482789af037252876a7367712b2dcfee858cb6d`.
 
 A clean checkout needs only this branch to run the unit tests. Before
